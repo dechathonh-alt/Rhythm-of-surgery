@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e7da4816ef1b2040815587d18ce9d25, type: 3}
+  m_Name: CaseCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::Potter.CaseCatalogSO
+  cases:
+  - {fileID: 11400000, guid: 777b05a0544f6c444aea9e2adc73eb46, type: 2}
+  - {fileID: 11400000, guid: 28d08a2ec48e6e145a14f6a19bd4e8a0, type: 2}
+  - {fileID: 11400000, guid: d56c937ad0e5fb144a2b35343de7bd6b, type: 2}
