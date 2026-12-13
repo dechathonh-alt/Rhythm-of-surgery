@@ -8,8 +8,9 @@ using UnityEngine;
 namespace Potter
 {
     /// <summary>
-    /// Measures tempo and first beat of the three songs from their decoded samples and writes
-    /// Resources/TrackList.asset. Run it again after replacing a song.
+    /// Measures tempo, first beat and the strength of every quarter beat of the four level songs
+    /// from their decoded samples and writes Resources/TrackList.asset. Run it again after
+    /// replacing a song.
     /// </summary>
     public static class TrackAnalyzer
     {
@@ -19,12 +20,17 @@ namespace Potter
         private const double HopSeconds = 0.005;
         private const double MinBpm = 70, MaxBpm = 200;
 
-        private static readonly string[] Titles = { "Slow Pocket Funk", "Pocket Funk Beat", "High-Speed Funk" };
-        private static readonly string[] Difficulties = { "Easy", "Medium", "Hard" };
+        private const string MenuFile = "Slow Pocket Funk (BGM)";
+        private static readonly string[] Files =
+        {
+            "Pocket Funk Beat (1)", "High-Speed Funk (2)", "Slower Plaintive Alt-Rock Instrumental (3)",
+            "Gritty Alt-Rock Cover (4)"
+        };
+        private static readonly string[] Titles = { "Pocket Funk Beat", "High-Speed Funk", "Plaintive Alt-Rock", "Gritty Alt-Rock" };
         // One grid can be counted at several tempos (72.5 and 145 share every note), so each
         // song is counted in the range its name and difficulty stand for.
-        private static readonly double[] SlowestBpm = { 70, 100, 130 };
-        private static readonly double[] FastestBpm = { 100, 130, 180 };
+        private static readonly double[] SlowestBpm = { 100, 130, 70, 70 };
+        private static readonly double[] FastestBpm = { 130, 180, 130, 180 };
 
         public static string LastReport { get; private set; }
 
@@ -56,7 +62,7 @@ namespace Potter
             var tracks = new Track[Titles.Length];
             for (var i = 0; i < Titles.Length; i++)
             {
-                var path = MusicFolder + Titles[i] + ".mp3";
+                var path = MusicFolder + Files[i] + ".mp3";
                 // Encode with the final format first, so the measured samples are the ones played.
                 SetImport(path, AudioClipLoadType.DecompressOnLoad);
                 var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
@@ -65,18 +71,20 @@ namespace Potter
                 var rate = clip.frequency;
                 var length = (double)mono.Length / rate;
 
-                report.AppendLine($"== {Titles[i]} ({Difficulties[i]})  length {length:0.00} s, {rate} Hz");
+                report.AppendLine($"== level {i + 1}: {Files[i]}  length {length:0.00} s, {rate} Hz");
                 double bpm, firstBeat;
-                Analyze(mono, rate, bias, SlowestBpm[i], FastestBpm[i], report, out bpm, out firstBeat);
+                List<Onset> onsets;
+                Analyze(mono, rate, bias, SlowestBpm[i], FastestBpm[i], report, out bpm, out firstBeat, out onsets);
 
                 SetImport(path, AudioClipLoadType.CompressedInMemory);
                 tracks[i] = new Track
                 {
                     title = Titles[i],
-                    difficulty = Difficulties[i],
+                    difficulty = DifficultyRules.Name(i + 1),
                     clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path),
                     bpm = bpm,
-                    firstBeat = firstBeat
+                    firstBeat = firstBeat,
+                    accents = Accents(onsets, bpm, firstBeat, length)
                 };
             }
 
@@ -89,11 +97,28 @@ namespace Potter
                 AssetDatabase.CreateAsset(list, AssetPath);
             }
             list.tracks = tracks;
+            SetImport(MusicFolder + MenuFile + ".mp3", AudioClipLoadType.CompressedInMemory);
+            list.menu = AssetDatabase.LoadAssetAtPath<AudioClip>(MusicFolder + MenuFile + ".mp3");
             EditorUtility.SetDirty(list);
             AssetDatabase.SaveAssetIfDirty(list);
 
             LastReport = report.ToString();
             Debug.Log("[TrackAnalyzer]\n" + LastReport);
+        }
+
+        /// <summary>The strongest onset near each quarter beat, against the song's loud ones.</summary>
+        private static float[] Accents(List<Onset> onsets, double bpm, double firstBeat, double length)
+        {
+            var quarter = 15.0 / bpm;
+            var loud = onsets.Select(o => o.strength).OrderBy(v => v).ElementAt((int)(onsets.Count * 0.9));
+            var accents = new float[(int)((length - firstBeat) / quarter) + 1];
+            foreach (var onset in onsets)
+            {
+                var slot = (int)Math.Round((onset.time - firstBeat) / quarter);
+                if (slot < 0 || slot >= accents.Length || Math.Abs(onset.time - firstBeat - slot * quarter) > 0.04) continue;
+                accents[slot] = Mathf.Max(accents[slot], Mathf.Clamp01((float)(onset.strength / loud)));
+            }
+            return accents;
         }
 
         private static void SetImport(string path, AudioClipLoadType loadType)
@@ -281,11 +306,11 @@ namespace Potter
         // ---- tempo and phase ------------------------------------------------
 
         private static void Analyze(float[] mono, int rate, double bias, double slowest, double fastest,
-            StringBuilder report, out double bpm, out double firstBeat)
+            StringBuilder report, out double bpm, out double firstBeat, out List<Onset> onsets)
         {
             var envelope = Flux(mono, rate, bias);
             var peaks = Peaks(envelope.flux);
-            var onsets = Onsets(envelope, peaks);
+            onsets = Onsets(envelope, peaks);
             var hop = envelope.times[1] - envelope.times[0];
 
             // 1. Coarse tempo from the autocorrelation of the onset envelope.

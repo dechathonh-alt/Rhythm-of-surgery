@@ -1,11 +1,13 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Potter
 {
     /// <summary>
-    /// The chosen folder held in two hands. Everything written on it, and both buttons, sit
-    /// inside one rect that lies on the folder, so it all tilts and shakes with the folder.
+    /// The chosen folder held in two hands. Everything written on it, and both sticky-note
+    /// buttons, sit inside one rect that lies on the folder, so it all tilts and shakes with it.
     /// </summary>
     public sealed class FolderInHandController : ScreenBase
     {
@@ -20,16 +22,41 @@ namespace Potter
         private const float RestY = -40f;
         private const float PaperAngle = 5f;
         public const float PhotoAngle = -2f;
+        // Places on the flat cover, from its middle.
+        public static readonly Vector2 PhotoPlace = new Vector2(10, 145);
+        public static readonly Vector2 PhotoSize = new Vector2(176, 234);
+        private static readonly Vector2 DetailsPlace = new Vector2(10, -28);
+        public const float NoteTilt = 2.5f;
+        /// <summary>A note under the pointer rises this many pixels in this many seconds.</summary>
+        public const float HoverPixels = 6f;
+        public const float HoverSeconds = 0.12f;
+        public static readonly Color32 PrepareColor = new Color32(0xF7, 0xE9, 0xA0, 255);
+        public static readonly Color32 BackColor = new Color32(0xEA, 0xDB, 0xC8, 255);
+        public static readonly Color32 NoteInk = new Color32(0x2B, 0x21, 0x18, 255);
+        private static readonly Color32 NoteShadow = new Color32(0, 0, 0, 0x47);
+        private static readonly Color32 Tape = new Color32(0xD9, 0xC3, 0x8E, 0xC8);
         public static readonly Color32 PaperColor = new Color32(0xF2, 0xE6, 0xC9, 255);
         public static readonly Color32 Line = new Color32(0x3A, 0x2E, 0x24, 255);
         public static readonly Color32 StampRed = new Color32(0xB2, 0x22, 0x22, 255);
-        private static readonly Color32 Manila = new Color32(0xE8, 0xCF, 0x98, 255);
+
+        // The inside of the left cover as it is drawn, in source pixels: a sheet seen at a slant.
+        private static readonly Vector2 CoverBottomLeft = new Vector2(225, 820), CoverBottomRight = new Vector2(683, 875);
+        private static readonly Vector2 CoverTopRight = new Vector2(678, 165), CoverTopLeft = new Vector2(300, 40);
+        /// <summary>The same cover laid flat. The photo and name are placed on this.</summary>
+        private static readonly Vector2 CoverFlat = new Vector2(480, 840);
 
         /// <summary>The open folder on the hand picture, in source pixels.</summary>
         private static readonly Rect FolderArea = new Rect(225f, 35f, 1185f, 850f);
         /// <summary>A rectangle that lies wholly on the folder, clear of its slanted edges.</summary>
         private static readonly Rect PageArea = new Rect(300f, 180f, 996f, 638f);
 
+        /// <summary>A sticky note: the part that takes clicks stays put, the paper on it rises.</summary>
+        private struct Note
+        {
+            public RectTransform area, paper;
+        }
+
+        private readonly List<Note> notes = new List<Note>();
         private RectTransform stage, hand, folder;
         private float entry, tilt, tiltVelocity, wobbleLeft;
 
@@ -55,38 +82,50 @@ namespace Potter
 
             BuildProfile();
             BuildCaseNotes();
-            Tab("Back  (Esc)", new Vector2(-430, -296), new Vector2(226, 82), Manila, Cancel);
-            Tab("Prepare Tools  (Enter)", new Vector2(246, -292), new Vector2(400, 90), Manila, Confirm);
+            notes.Clear();
+            Sticky("Back  (Esc)", new Vector2(-430, -290), new Vector2(220, 92), NoteTilt, BackColor, Cancel);
+            Sticky("Prepare Tools  (Enter)", new Vector2(246, -290), new Vector2(380, 94), -NoteTilt, PrepareColor,
+                Confirm);
             Sfx.Play(CueSynth.Incision);
         }
 
-        /// <summary>The patient's photo, clipped to the left cover, with the name under it.</summary>
+        /// <summary>The patient's photo, clipped to the left cover, with the details written under it.</summary>
         private void BuildProfile()
         {
             var file = Flow.SelectedCase;
 
+            // Everything on the left cover is laid out flat on this sheet, then pitched with it.
+            var cover = UiKit.Node(folder, Vector2.zero, CoverFlat, "Cover");
+            var sheet = PaperPitch.Perspective.To(OnFolder(CoverBottomLeft), OnFolder(CoverBottomRight),
+                OnFolder(CoverTopRight), OnFolder(CoverTopLeft));
+
             // The photo and its clip tilt together.
-            var photo = UiKit.Node(folder, new Vector2(-355, 160), new Vector2(214, 284), "Photo");
+            var photo = UiKit.Node(cover, PhotoPlace, PhotoSize, "Photo");
             photo.localRotation = Quaternion.Euler(0, 0, PhotoAngle);
             var shadow = UiKit.Box(photo, new Vector2(6, -7), photo.sizeDelta, new Color32(46, 24, 60, 90));
             shadow.raycastTarget = false;
             var face = UiKit.Box(photo, Vector2.zero, photo.sizeDelta, Color.white, Art.Portrait(file.caseId, false));
             face.preserveAspect = true;
             face.enabled = face.sprite != null;
-            var clip = UiKit.Box(photo, new Vector2(-64, 134), new Vector2(34, 92), Color.white, Art.paperClip);
+            var clip = UiKit.Box(photo, new Vector2(-PhotoSize.x * 0.3f, PhotoSize.y * 0.42f), new Vector2(30, 80),
+                Color.white, Art.paperClip);
             clip.preserveAspect = true;
             clip.rectTransform.localRotation = Quaternion.Euler(0, 0, 8f);
 
-            var card = Paper(folder, new Vector2(-355, -86), new Vector2(330, 196));
-            Fit(card, "PATIENT PROFILE", 20, 76, 26, StampRed);
-            Rule(card, 60);
-            Fit(card, file.patientName, 34, 34, 42, Line);
-            Rule(card, 8);
-            Fit(card, $"Age  {file.age}", 24, -16, 30, Line);
-            Rule(card, -40);
-            Fit(card, file.procedure, 27, -66, 36, Line);
-            Rule(card, -90);
+            // Written straight on the cover: no card and no frame.
+            var details = UiKit.Node(cover, DetailsPlace, new Vector2(330, 196), "PatientProfile");
+            Fit(details, file.patientName, 34, 34, 38, Line);
+            Rule(details, 8);
+            Fit(details, $"Age  {file.age}", 24, -16, 30, Line);
+            Rule(details, -40);
+            Fit(details, file.procedure, 27, -66, 36, Line);
+
+            PaperPitch.LayOn(cover, cover, sheet);
         }
+
+        /// <summary>A point of the hand picture, in the folder rect's own units.</summary>
+        private static Vector2 OnFolder(Vector2 source) =>
+            ArtUi.ToStage(source.x, source.y) - ArtUi.ToStage(PageArea.center.x, PageArea.center.y);
 
         /// <summary>The rest of the case, typed on a ruled sheet over the folder's paper.</summary>
         private void BuildCaseNotes()
@@ -146,30 +185,51 @@ namespace Potter
             UiKit.Label(frame, word, font, Vector2.zero, size).color = ink;
         }
 
-        /// <summary>A button shaped like a folder tab, with a rubber-stamp frame round its words.</summary>
-        private void Tab(string words, Vector2 position, Vector2 size, Color color, System.Action onClick)
+        /// <summary>A button that is a sticky note, held on with a strip of masking tape.</summary>
+        private void Sticky(string words, Vector2 position, Vector2 size, float angle, Color color,
+            System.Action onClick)
         {
-            var button = UiKit.Button(folder, words, position, size, color, () => onClick());
-            var face = button.targetGraphic.transform;
-            // The little raised tongue every file folder has.
-            var tongue = UiKit.Card(button.transform, new Vector2(-size.x * 0.22f, size.y * 0.5f - 2f),
-                new Vector2(size.x * 0.42f, 26), color);
-            tongue.transform.parent.SetAsFirstSibling();
+            UiKit.EnsureEventSystem();
+            var area = UiKit.Node(folder, position, size, words);
+            area.localRotation = Quaternion.Euler(0, 0, angle);
+            var hit = area.gameObject.AddComponent<Image>();
+            hit.color = Color.clear;
 
-            var label = face.GetComponentInChildren<Text>();
-            label.color = StampRed;
-            label.fontSize = 30;
-            label.rectTransform.sizeDelta = size - new Vector2(40, 30);
+            var paper = UiKit.Node(area, Vector2.zero, size, "Note");
+            UiKit.Box(paper, new Vector2(2, -2), size, NoteShadow);
+            var face = UiKit.Box(paper, Vector2.zero, size, color);
+            UiKit.Box(paper, new Vector2(0, size.y * 0.5f), new Vector2(size.x * 0.36f, 20), Tape)
+                .rectTransform.localRotation = Quaternion.Euler(0, 0, -angle * 1.6f);
+
+            var label = UiKit.Label(paper, words, 30, new Vector2(0, -6), size - new Vector2(28, 36));
+            label.color = NoteInk;
             label.resizeTextForBestFit = true;
             label.resizeTextMinSize = 14;
             label.resizeTextMaxSize = 30;
 
-            var inner = size - new Vector2(30, 28);
-            var ink = (Color)StampRed;
-            foreach (var side in new[] { -1f, 1f })
+            var button = area.gameObject.AddComponent<Button>();
+            button.targetGraphic = face;
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            button.onClick.AddListener(() =>
             {
-                UiKit.Box(face, new Vector2(0, side * inner.y * 0.5f), new Vector2(inner.x, 3), ink);
-                UiKit.Box(face, new Vector2(side * inner.x * 0.5f, 0), new Vector2(3, inner.y + 3), ink);
+                // Without this, Enter would press the last clicked button again.
+                if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+                onClick();
+            });
+            notes.Add(new Note { area = area, paper = paper });
+        }
+
+        /// <summary>The note under the pointer rises; the others settle back.</summary>
+        private void Hover()
+        {
+            var pointer = UnifiedInputAdapter.PointerPosition;
+            var lift = HoverPixels / HandScale;
+            foreach (var note in notes)
+            {
+                var over = Arrived && RectTransformUtility.RectangleContainsScreenPoint(note.area, pointer, null);
+                var y = Mathf.MoveTowards(note.paper.anchoredPosition.y, over ? lift : 0f,
+                    lift * Time.deltaTime / HoverSeconds);
+                note.paper.anchoredPosition = new Vector2(0, y);
             }
         }
 
@@ -211,6 +271,7 @@ namespace Potter
 
             hand.anchoredPosition = new Vector2(x, y);
             hand.localRotation = Quaternion.Euler(0, 0, tilt);
+            Hover();
         }
 
         public override void Cancel() => Flow.Go(GameState.CaseDrawer);

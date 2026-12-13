@@ -17,4 +17,4 @@ MonoBehaviour:
   condition: Ruptured spleen with internal bleeding
   age: 34
   procedure: Splenectomy
-  difficulty: 2
+  difficulty: 3

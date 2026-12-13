@@ -166,7 +166,16 @@ namespace Potter
 
         public override void Number(int key) => Choose(key - 1);
 
-        public override void Confirm() => Flow.Go(after ? GameState.CaseDrawer : GameState.SurgeryOsu);
+        public override void Confirm()
+        {
+            if (!after && SaveStore.Read().equippedTools.Count == 0)
+            {
+                message.text = "Carry at least one tool.";
+                Sfx.Play(CueSynth.Clamp);
+                return;
+            }
+            Flow.Go(after ? GameState.CaseDrawer : GameState.SurgeryOsu);
+        }
 
         public override void Cancel() => Flow.Go(after ? GameState.TitleHeart : GameState.FolderInHand);
     }

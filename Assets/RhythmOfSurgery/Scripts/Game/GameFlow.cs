@@ -88,12 +88,12 @@ namespace Potter
             }
         }
 
-        /// <summary>The easy song loops behind the menus.</summary>
+        /// <summary>The menu music loops behind every screen but the surgery.</summary>
         private void PlayMenuMusic()
         {
             var tracks = TrackListSO.Load();
-            if (tracks == null || tracks.tracks.Length == 0) return;
-            var clip = tracks.tracks[0].clip;
+            if (tracks == null || tracks.menu == null) return;
+            var clip = tracks.menu;
             if (Music.isPlaying && Music.clip == clip && Music.loop) return;
             Music.Stop();
             Music.clip = clip;

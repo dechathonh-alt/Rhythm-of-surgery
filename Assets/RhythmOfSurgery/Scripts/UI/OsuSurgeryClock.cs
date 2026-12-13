@@ -14,7 +14,6 @@ namespace Potter
     public sealed class OsuSurgeryClock : ScreenBase
     {
         /// <summary>How long a circle is on screen before its beat.</summary>
-        public const float ApproachSeconds = 1.2f;
         /// <summary>The width of a circle on the 1920 x 1080 canvas.</summary>
         public const float CircleSize = 128f;
         /// <summary>A hit counts this much further out than the circle is drawn.</summary>
@@ -68,6 +67,7 @@ namespace Potter
         private Image flash;
         private Text feedback, alert, progress, combo, center, controls;
         private int held;
+        private readonly List<string> carried = new List<string>();
         private float shakeLeft, shakeSeconds = SurgeryFx.ShakeSeconds, shakePixels, flashLeft;
         private float circleScale = 1f, endingFor;
         private bool ending, left;
@@ -98,12 +98,17 @@ namespace Potter
             track = TrackListSO.Load().tracks[DifficultyRules.Index(file.difficulty)];
             var seed = NextSeed ?? Environment.TickCount;
             NextSeed = null;
-            chart = SurgeryChart.Generate(track.bpm, track.firstBeat, file.difficulty, track.clip.length, seed);
+            belt = ToolBelt.FromSave();
+            carried.Clear();
+            foreach (var id in ToolKeys.Ids)
+                if (belt.SlotOf(id) >= 0) carried.Add(id);
+            // The first carried tool starts in the hand; with none there is only the Scalpel.
+            held = Mathf.Max(0, Array.IndexOf(ToolKeys.Ids, carried.Count > 0 ? carried[0] : ToolKeys.Ids[0]));
+            chart = SurgeryChart.Generate(track, file.difficulty, track.clip.length, seed, carried);
             sim = new SurgerySim(chart, new SurgeryRun());
             sim.Judged += ShowHit;
             sim.HoldStarted += ShowHoldStart;
             sim.OrganFailed += ShowOrganFailed;
-            belt = ToolBelt.FromSave();
             var catalog = ToolCatalogSO.Load();
             foreach (var tool in catalog.Tools) icons[tool.toolId] = tool.icon;
 
@@ -118,6 +123,12 @@ namespace Potter
             music.loop = false;
             clock.Play(music, 0);
         }
+
+        /// <summary>The ids of the tools brought into this surgery, in tool-key order.</summary>
+        public IReadOnlyList<string> Carried => carried;
+        public float ApproachSeconds => (float)chart.ApproachSeconds;
+
+        private bool IsCarried(int slot) => carried.Contains(ToolKeys.Ids[slot]);
 
         private void BuildWorld()
         {
@@ -239,7 +250,7 @@ namespace Potter
             combo = Anchored(UiKit.Title(transform, "", 64, Vector2.zero, new Vector2(320, 90)), 0.09f, 0.12f);
             progress = Anchored(UiKit.Title(transform, "", 26, Vector2.zero, new Vector2(360, 104)), 0.1f, 0.06f);
 
-            // All five tools are on the tray. A carried one also has a power.
+            // All five tools are on the tray. Only a carried one can be picked; the rest are dimmed.
             for (var i = 0; i < ToolKeys.Count; i++)
             {
                 var x = (i - (ToolKeys.Count - 1) * 0.5f) * 190f;
@@ -255,6 +266,7 @@ namespace Potter
                 KeyText(fill.transform, ToolKeys.Names[i], 19, new Vector2(38, -14), new Vector2(98, 26)).color =
                     UiKit.Ink;
                 toolStates.Add(UiKit.Label(fill.transform, "", 18, new Vector2(0, -39), new Vector2(166, 24)));
+                if (!IsCarried(i)) edge.gameObject.AddComponent<CanvasGroup>().alpha = 0.35f;
                 toolBoxes.Add(fill);
                 toolEdges.Add(edge.GetComponent<Image>());
             }
@@ -372,7 +384,7 @@ namespace Potter
         /// <summary>Puts a tool in the hand. 0 Scalpel to 4 Bone Saw.</summary>
         public void SelectTool(int slot)
         {
-            if (ending || slot < 0 || slot >= ToolKeys.Count || slot == held) return;
+            if (ending || slot < 0 || slot >= ToolKeys.Count || slot == held || !IsCarried(slot)) return;
             held = slot;
             Sfx.Play(CueSynth.Clamp);
         }
@@ -446,7 +458,7 @@ namespace Potter
                     : wait > 0f ? $"power {Mathf.CeilToInt(wait)}s" : "power ready";
                 // What the next circle asks for is called out until it is in the hand.
                 var asked = i == wanted && i != held;
-                toolStates[i].text = asked ? "NEXT" : i == held ? "IN HAND" : state;
+                toolStates[i].text = slot < 0 ? "not carried" : asked ? "NEXT" : i == held ? "IN HAND" : state;
                 toolStates[i].color = asked ? UiKit.Red : wait > 0f ? UiKit.Grape : new Color32(24, 140, 90, 255);
                 toolBoxes[i].color = i == held ? (Color)ToolColors[i] : active > 0f ? (Color)UiKit.Mint : UiKit.Cream;
                 toolEdges[i].color = asked ? (Color)UiKit.Gold : UiKit.Outline;
@@ -511,9 +523,7 @@ namespace Potter
 
             if (icons.TryGetValue(ToolKeys.Ids[this.held], out var icon)) arm.HoldTool(icon);
 
-            var patient = sim.Vitals;
-            hud.Tick(songTime, run.blood,
-                $"Blood {patient.BloodVolumeMl:0} ml\nAnesthesia {patient.AnesthesiaPct:0}%");
+            hud.Tick(songTime, run.blood, run.misses + run.wrongTools);
             combo.text = run.combo > 1 ? $"{run.combo}x" : "";
             progress.text = $"Score {run.score}\nAccuracy {run.Accuracy(run.nextNote)}%\nNote {run.nextNote}/{circles.Count}";
             alert.text = run.organActive
@@ -673,9 +683,7 @@ namespace Potter
         private void EndTick()
         {
             // The monitor keeps running while the screen fades out.
-            var patient = sim.Vitals;
-            hud.Tick(clock.Now, sim.Run.blood,
-                $"Blood {patient.BloodVolumeMl:0} ml\nAnesthesia {patient.AnesthesiaPct:0}%");
+            hud.Tick(clock.Now, sim.Run.blood, sim.Run.misses + sim.Run.wrongTools);
             endingFor += Time.deltaTime;
             MusicFade = Mathf.Clamp01(1f - endingFor / EndPause);
             if (endingFor < EndPause) return;

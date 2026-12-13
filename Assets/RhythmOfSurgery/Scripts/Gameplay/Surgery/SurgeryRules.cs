@@ -37,16 +37,28 @@ namespace Potter
         }
     }
 
-    /// <summary>The three difficulties: their names and pay. Speed and note count come from the chart.</summary>
+    /// <summary>The four levels: names, pay and how their charts are built.</summary>
     public static class DifficultyRules
     {
-        private static readonly string[] Names = { "Easy", "Medium", "Hard" };
+        private static readonly string[] Names = { "Easy", "Medium", "Hard", "Very Hard" };
 
         /// <summary>0, 1 or 2 for a case difficulty of 1, 2 or 3.</summary>
-        public static int Index(int difficulty) => Math.Max(1, Math.Min(3, difficulty)) - 1;
+        public static int Index(int difficulty) => Math.Max(1, Math.Min(4, difficulty)) - 1;
         public static string Name(int difficulty) => Names[Index(difficulty)];
 
         /// <summary>Coins for a finished surgery. accuracy is 0 to 100.</summary>
+        // Levels 1 to 4. Notes per second of play, seconds a circle is on screen before its beat,
+        // pixels from one circle to the next, and the chance the next circle asks for another tool.
+        private static readonly double[] Nps = { 1.4, 2.1, 2.8, 3.6 };
+        private static readonly double[] Approach = { 1.15, 0.95, 0.80, 0.65 };
+        private static readonly float[] Jump = { 180f, 250f, 320f, 390f };
+        private static readonly double[] Switch = { 0.20, 0.35, 0.50, 0.65 };
+
+        public static double NotesPerSecond(int difficulty) => Nps[Index(difficulty)];
+        public static double ApproachSeconds(int difficulty) => Approach[Index(difficulty)];
+        public static float JumpPixels(int difficulty) => Jump[Index(difficulty)];
+        public static double SwitchChance(int difficulty) => Switch[Index(difficulty)];
+
         public static int Coins(int difficulty, int accuracy) => accuracy * (Index(difficulty) + 2);
     }
 }
