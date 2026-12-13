@@ -1,0 +1,176 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0bdc8d5f944af804588c93d7ed026171, type: 3}
+  m_Name: GameArt
+  m_EditorClassIdentifier: Assembly-CSharp::Potter.GameArtSO
+  titleBackground: {fileID: 21300000, guid: ad2cf46ed93c97a45b00a2d72d7a782e, type: 3}
+  heart:
+    sprite: {fileID: 21300000, guid: d627a26a536b30d4996c4f59bf049663, type: 3}
+    area:
+      serializedVersion: 2
+      x: 601
+      y: 288
+      width: 464
+      height: 391
+  zipPull:
+    sprite: {fileID: 21300000, guid: a97447979868db5418853a351c796ae2, type: 3}
+    area:
+      serializedVersion: 2
+      x: 805
+      y: 354
+      width: 62
+      height: 76
+  titleOverlay:
+    sprite: {fileID: 21300000, guid: 78ef8af078cb5b947be0dc31b7e73c87, type: 3}
+    area:
+      serializedVersion: 2
+      x: 959
+      y: 267
+      width: 99
+      height: 51
+  drawerBackground: {fileID: 21300000, guid: f67d818eb3821bd4e8c90b5f99f4103c, type: 3}
+  folders:
+  - sprite: {fileID: 21300000, guid: d73e5fafbf11fb349b379f85b1cfcfbc, type: 3}
+    area:
+      serializedVersion: 2
+      x: 425
+      y: 307
+      width: 823
+      height: 189
+  - sprite: {fileID: 21300000, guid: 623cd170abfd0764db92b7331562d553, type: 3}
+    area:
+      serializedVersion: 2
+      x: 425
+      y: 368
+      width: 825
+      height: 208
+  - sprite: {fileID: 21300000, guid: 7ad30cf7f71c168458cef315a93afc17, type: 3}
+    area:
+      serializedVersion: 2
+      x: 414
+      y: 455
+      width: 845
+      height: 211
+  - sprite: {fileID: 21300000, guid: bf0affefddce6ed48b4c063c03d80044, type: 3}
+    area:
+      serializedVersion: 2
+      x: 408
+      y: 542
+      width: 858
+      height: 229
+  drawerFront:
+    sprite: {fileID: 21300000, guid: 5db9f81751d340741a14ce3247e7d3f4, type: 3}
+    area:
+      serializedVersion: 2
+      x: 363
+      y: 691
+      width: 948
+      height: 183
+  tileBackground: {fileID: 21300000, guid: 878222513b3e06d49ae9845ad6cfe70f, type: 3}
+  hands:
+  - {fileID: 21300000, guid: 93c891c66f0d6ca4696ea9caf7ff4d79, type: 3}
+  - {fileID: 21300000, guid: 36fd9a95e0bd7c647aff292ca834837b, type: 3}
+  - {fileID: 21300000, guid: 7d17a7b9f6a04244b9769b66e75d4b2c, type: 3}
+  - {fileID: 21300000, guid: ee0526865da6ced4185477d497b1a0f2, type: 3}
+  surgeryBackground: {fileID: 21300000, guid: 05b94dfab4caa7f4daeebed82910bb46, type: 3}
+  heartOrgan:
+    sprite: {fileID: 21300000, guid: 0e5566a752a7063439fb28e133feaf2c, type: 3}
+    area:
+      serializedVersion: 2
+      x: 874
+      y: 583
+      width: 158
+      height: 158
+  lungs:
+  - sprite: {fileID: 21300000, guid: 7588d554d4447b94288b974faa2e1932, type: 3}
+    area:
+      serializedVersion: 2
+      x: 663
+      y: 368
+      width: 138
+      height: 138
+  - sprite: {fileID: 21300000, guid: 8bf0d76850bb4cd498d08792d585d2e8, type: 3}
+    area:
+      serializedVersion: 2
+      x: 883
+      y: 369
+      width: 116
+      height: 116
+  - sprite: {fileID: 21300000, guid: c971aee00066fd643b2728a245a27510, type: 3}
+    area:
+      serializedVersion: 2
+      x: 671
+      y: 596
+      width: 148
+      height: 148
+  armFrames:
+  - sprite: {fileID: 21300000, guid: 66cde7f93820e0644944f87b2fd633b2, type: 3}
+    tip: {x: -70.76002, y: 234}
+  - sprite: {fileID: 21300000, guid: e5182a119a55a2c48ae01fa3b75fd0e6, type: 3}
+    tip: {x: -73.254456, y: 232}
+  - sprite: {fileID: 21300000, guid: 7f6d7a6c3e32b9f4abab41e87915fb68, type: 3}
+    tip: {x: -71.4548, y: 231}
+  - sprite: {fileID: 21300000, guid: 79670638e48047b42b2420b7fc3efb5e, type: 3}
+    tip: {x: -70.45795, y: 232}
+  - sprite: {fileID: 21300000, guid: 063c05b6a03812848b0c154ab47f00c1, type: 3}
+    tip: {x: -70.41974, y: 230}
+  - sprite: {fileID: 21300000, guid: da59aacef268a3e4eb045c1a5613e809, type: 3}
+    tip: {x: -67.75708, y: 233}
+  - sprite: {fileID: 21300000, guid: 1ea78007a2e28f948913fb16d90442e4, type: 3}
+    tip: {x: -67.10889, y: 231}
+  - sprite: {fileID: 21300000, guid: 45422c31f16c33e4ba1eb3be6543d3e6, type: 3}
+    tip: {x: -44.14612, y: 240}
+  - sprite: {fileID: 21300000, guid: 481cdfaff70433d428da1a7b405643b5, type: 3}
+    tip: {x: -25.307861, y: 244}
+  - sprite: {fileID: 21300000, guid: 15734d9f4aeb2b048a029c56cf522d8c, type: 3}
+    tip: {x: -13.356689, y: 247}
+  - sprite: {fileID: 21300000, guid: e22d02bb4a0295c42b23c663b4a47eba, type: 3}
+    tip: {x: -66.332886, y: 239}
+  - sprite: {fileID: 21300000, guid: be537d2de9402cd4db4c001185f29a14, type: 3}
+    tip: {x: -67.87756, y: 239}
+  - sprite: {fileID: 21300000, guid: 9665952db1c41f741bc14f99502e5ee0, type: 3}
+    tip: {x: -66.987366, y: 240}
+  - sprite: {fileID: 21300000, guid: dfc2800034870cb49a339489147068c5, type: 3}
+    tip: {x: -65.64752, y: 240}
+  - sprite: {fileID: 21300000, guid: 9bca442ff3d2e1142af3e00534a40c88, type: 3}
+    tip: {x: -68.10339, y: 243}
+  - sprite: {fileID: 21300000, guid: 9ba5cb446eb4d9445b386a75867f24cd, type: 3}
+    tip: {x: -65.571045, y: 244}
+  - sprite: {fileID: 21300000, guid: e484f2a00ec6ab24c82bd9c762e8cbaf, type: 3}
+    tip: {x: -64.89844, y: 245}
+  - sprite: {fileID: 21300000, guid: 7fbede3e6ef795b4488bba74180bb221, type: 3}
+    tip: {x: -63.80139, y: 247}
+  - sprite: {fileID: 21300000, guid: 97aa455701c34e84bbe1cf2d45913153, type: 3}
+    tip: {x: -59.395874, y: 247}
+  - sprite: {fileID: 21300000, guid: 930b735ac4aac8d45903d499551b4e52, type: 3}
+    tip: {x: -47.973022, y: 249}
+  - sprite: {fileID: 21300000, guid: c10ace1325d431a42b2ff444c56c5463, type: 3}
+    tip: {x: -61.23826, y: 240}
+  - sprite: {fileID: 21300000, guid: 5eea431dc2b6f67429cde34a274f7b39, type: 3}
+    tip: {x: -67.2097, y: 241}
+  - sprite: {fileID: 21300000, guid: a4c1d1aa9960c4c46a6abf444969e703, type: 3}
+    tip: {x: -70.20419, y: 242}
+  - sprite: {fileID: 21300000, guid: 824a7cf1030271440ac805f00b064b71, type: 3}
+    tip: {x: -70.914185, y: 244}
+  - sprite: {fileID: 21300000, guid: fd3a103a55f6d4c48b2bfb73f102e17b, type: 3}
+    tip: {x: -70.95221, y: 245}
+  - sprite: {fileID: 21300000, guid: 7df17e1e659427b43bf0cae57598ac8c, type: 3}
+    tip: {x: -70.34601, y: 245}
+  - sprite: {fileID: 21300000, guid: 3a1ec7a38db5e47449e2fc4ebb2532db, type: 3}
+    tip: {x: -64.77777, y: 245}
+  - sprite: {fileID: 21300000, guid: 14b37f988720c004386e385e930f3d27, type: 3}
+    tip: {x: -64.91589, y: 249}
+  - sprite: {fileID: 21300000, guid: 223884ca1164e0844a71c24b7f811700, type: 3}
+    tip: {x: -58.226196, y: 257}
+  - sprite: {fileID: 21300000, guid: 84108df738eaf8a42a328bb1e6280e84, type: 3}
+    tip: {x: -38.85205, y: 259}
+  sleeve: {fileID: 21300000, guid: ac1626186cc227d4f8f3d7e4d1e95b6c, type: 3}
