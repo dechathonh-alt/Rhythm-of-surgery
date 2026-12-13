@@ -3,14 +3,24 @@ using UnityEngine.UI;
 
 namespace Potter
 {
-    /// <summary>The title: a zippered heart. Unzip it or press Play.</summary>
+    /// <summary>The title: a zippered heart. Unzipping it is the only way in.</summary>
     public sealed class TitleHeartController : ScreenBase
     {
         public const float HoverTilt = 6f;
         public const float TiltSmoothSeconds = 0.15f;
         public const float HoverDrop = 18f;
         public static readonly Color32 ExitGlow = new Color32(0xFF, 0x2A, 0x2A, 255);
+        /// <summary>How bright the light inside the power button gets.</summary>
+        public const float LedAlpha = 0.85f;
+        /// <summary>The faint edge round the settings and sound buttons.</summary>
+        public const float IconGlowAlpha = 0.25f;
+        public const float IconGlowPixels = 2f;
+        /// <summary>The red face of the power button on the picture, in source pixels.</summary>
+        private static readonly Rect PowerFace = new Rect(793f, 700f, 84f, 73f);
         private const float UnzipSeconds = 0.35f;
+        /// <summary>The dive into the heart: an orthographic size going from 5.0 down to 0.8.</summary>
+        public const float ZoomSeconds = 0.65f;
+        public const float ZoomFromSize = 5f, ZoomToSize = 0.8f;
 
         // Places on the title picture, in source pixels.
         private static readonly Vector2 HeartCentre = new Vector2(833f, 483f);
@@ -22,7 +32,8 @@ namespace Potter
         private const float PullTopY = 392f, PullBottomY = 628f;
 
         private RectTransform stage, heart, pull, opening;
-        private Image exitGlow, gearGlow, speakerGlow;
+        private Image led, gearGlow, speakerGlow;
+        private Material iconEdge;
         private Text muteText;
         private Vector2 pullRest;
         private float angle, angleVelocity, pullVelocity, pullOffset, pressedAt, grabbedAt;
@@ -34,18 +45,21 @@ namespace Potter
         /// <summary>How far the zip pull is below its rest place, in canvas pixels.</summary>
         public float PullOffset => pullOffset;
         public bool SettingsOpen => settings != null;
-        public float ExitGlowAlpha => exitGlow.color.a;
+        public float ExitGlowAlpha => led.color.a;
+        /// <summary>The settings button's edge as it shows now.</summary>
+        public float GearGlowAlpha => gearGlow.color.a * IconGlowAlpha;
+        /// <summary>The box the power light is clipped to.</summary>
+        public RectTransform LedHousing => (RectTransform)led.transform.parent;
+        /// <summary>How far the dive has magnified the picture: 1 before it, 6.25 at the end.</summary>
+        public float Zoom => transform.localScale.x;
 
         protected override void Build()
         {
             stage = ArtUi.Stage(transform);
             ArtUi.Full(stage, Art.titleBackground);
 
-            var glowColor = (Color)ExitGlow;
-            glowColor.a = 0f;
-            exitGlow = UiKit.Box(stage, ArtUi.ToStage(ExitSpot.x, ExitSpot.y), Vector2.one * 250f, glowColor, UiKit.Glow);
-            gearGlow = UiKit.Box(stage, ArtUi.ToStage(GearSpot.x, GearSpot.y), Vector2.one * 190f, Color.clear, UiKit.Glow);
-            speakerGlow = UiKit.Box(stage, ArtUi.ToStage(SpeakerSpot.x, SpeakerSpot.y), Vector2.one * 190f, Color.clear, UiKit.Glow);
+            BuildLed();
+            BuildIconGlows();
 
             heart = ArtUi.Piece(stage, Art.heart).rectTransform;
             // The dark slit that opens above the pull while the heart is unzipped.
@@ -54,9 +68,50 @@ namespace Potter
             pullRest = pull.anchoredPosition;
             ArtUi.Piece(stage, Art.titleOverlay);
 
-            UiKit.Button(stage, "PLAY", ArtUi.ToStage(1052f, 742f), new Vector2(230, 84), UiKit.Mint, Play);
             muteText = UiKit.Title(stage, "", 26, ArtUi.ToStage(1358f, 322f), new Vector2(200, 36));
-            UiKit.Title(stage, "click or drag the zipper", 26, ArtUi.ToStage(600f, 742f), new Vector2(380, 40));
+        }
+
+        /// <summary>
+        /// A light inside the power button. The housing clips it, so nothing glows outside the
+        /// button, and the white sign is drawn again over it.
+        /// </summary>
+        private void BuildLed()
+        {
+            var centre = PowerFace.center;
+            var housing = UiKit.Node(stage, ArtUi.ToStage(centre.x, centre.y), PowerFace.size * ArtUi.Scale,
+                "PowerHousing");
+            housing.gameObject.AddComponent<RectMask2D>();
+            var color = (Color)ExitGlow;
+            color.a = 0f;
+            led = UiKit.Box(housing, Vector2.zero, housing.sizeDelta, color, UiKit.Lamp);
+            ArtUi.Piece(stage, Art.powerIcon);
+        }
+
+        private void BuildIconGlows()
+        {
+            var shader = Resources.Load<Shader>("UIOutline");
+            if (shader != null)
+            {
+                iconEdge = new Material(shader);
+                iconEdge.SetColor("_OutlineColor", new Color(1f, 1f, 1f, IconGlowAlpha));
+                iconEdge.SetFloat("_Width", IconGlowPixels / ArtUi.Scale);
+            }
+            gearGlow = IconGlow(Art.gearIcon);
+            speakerGlow = IconGlow(Art.speakerIcon);
+        }
+
+        /// <summary>The button cut out of the picture, only there to carry the edge.</summary>
+        private Image IconGlow(ArtPiece piece)
+        {
+            var image = ArtUi.Piece(stage, piece);
+            image.material = iconEdge;
+            image.color = new Color(1f, 1f, 1f, 0f);
+            return image;
+        }
+
+        private void OnDestroy()
+        {
+            if (iconEdge != null) Destroy(iconEdge);
         }
 
         private void Update()
@@ -132,9 +187,9 @@ namespace Potter
             var overGear = free && Vector2.Distance(point, GearSpot) <= 50f;
             var overSpeaker = free && Vector2.Distance(point, SpeakerSpot) <= 50f;
 
-            Fade(exitGlow, ExitGlow, overExit ? 1f : 0f);
-            Fade(gearGlow, Color.white, overGear ? 0.9f : 0f);
-            Fade(speakerGlow, Color.white, overSpeaker ? 0.9f : 0f);
+            Fade(led, ExitGlow, overExit ? LedAlpha : 0f);
+            Fade(gearGlow, Color.white, overGear ? 1f : 0f);
+            Fade(speakerGlow, Color.white, overSpeaker ? 1f : 0f);
             muteText.text = GameSettings.MasterVolume == 0 ? "SOUND OFF" : "";
 
             if (!UnifiedInputAdapter.ClickPressed) return;
@@ -155,7 +210,7 @@ namespace Potter
             return d.x * d.x / (radius.x * radius.x) + d.y * d.y / (radius.y * radius.y);
         }
 
-        /// <summary>Unzips the heart, then opens the case drawer.</summary>
+        /// <summary>Unzips the heart, dives into it, then starts the intro.</summary>
         public void Play()
         {
             if (leaving || SettingsOpen) return;
@@ -165,7 +220,30 @@ namespace Potter
             var from = pullOffset;
             var to = (PullBottomY - PullTopY) * ArtUi.Scale;
             UiMotion.Run(this, UnzipSeconds, t => SetPull(Mathf.Lerp(from, to, UiMotion.EaseOut(t))),
-                () => Flow.Go(GameState.CaseDrawer));
+                Dive);
+        }
+
+        /// <summary>
+        /// The menu is drawn flat on the screen, so the camera's zoom is done by magnifying the
+        /// picture about the heart: the same view as an orthographic size shrinking from 5 to 0.8.
+        /// </summary>
+        private void Dive()
+        {
+            var screen = (RectTransform)transform;
+            var cavity = (Vector2)screen.InverseTransformPoint(heart.TransformPoint(Vector3.zero));
+            var slit = opening.sizeDelta;
+            UiMotion.Run(this, ZoomSeconds, t =>
+            {
+                var eased = t * t; // EaseInQuad
+                var zoom = ZoomFromSize / Mathf.Lerp(ZoomFromSize, ZoomToSize, eased);
+                screen.localScale = Vector3.one * zoom;
+                // The heart slides to the middle of the screen as it grows.
+                screen.anchoredPosition = -cavity * zoom * eased;
+                // The slit gapes wide enough to swallow the view.
+                opening.sizeDelta = Vector2.Lerp(slit, new Vector2(330f, slit.y * 1.3f), eased);
+                opening.anchoredPosition = Vector2.Lerp(opening.anchoredPosition, Vector2.zero, eased);
+                opening.SetAsLastSibling();
+            }, () => Flow.Go(GameState.IntroCutscene));
         }
 
         public void OpenSettings()
@@ -201,7 +279,5 @@ namespace Potter
         }
 
         public override void Cancel() => CloseSettings();
-
-        public override void Confirm() => Play();
     }
 }

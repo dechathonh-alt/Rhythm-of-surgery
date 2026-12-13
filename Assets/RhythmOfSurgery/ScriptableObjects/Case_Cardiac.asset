@@ -15,4 +15,6 @@ MonoBehaviour:
   caseId: Case_Cardiac
   patientName: Nok Prasert
   condition: Coronary artery blockage
-  difficulty: 3
+  age: 58
+  procedure: Heart bypass
+  difficulty: 4

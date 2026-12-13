@@ -7,25 +7,37 @@ using Random = UnityEngine.Random;
 namespace Potter
 {
     /// <summary>
-    /// The surgery. Circles appear at random places and are timed against the song's
-    /// AudioSettings.dspTime position. Nothing here counts frames to keep the beat.
+    /// The surgery. The mouse aims; a left click, Z, X or Space hits; the tool keys pick what is
+    /// in the hand. Circles are timed against the song's AudioSettings.dspTime position. Nothing
+    /// here counts frames to keep the beat.
     /// </summary>
     public sealed class OsuSurgeryClock : ScreenBase
     {
         /// <summary>How long a circle is on screen before its beat.</summary>
-        public const float ApproachSeconds = 1.2f;
-        private const float CircleSize = 150f;
+        /// <summary>The width of a circle on the 1920 x 1080 canvas.</summary>
+        public const float CircleSize = 128f;
+        /// <summary>A hit counts this much further out than the circle is drawn.</summary>
+        public const float HitboxMultiplier = 1.4f;
+        public const float HitRadius = CircleSize * 0.5f * HitboxMultiplier;
+        /// <summary>The swell of a circle that was hit.</summary>
+        public const float PopSeconds = 0.1f;
+        private const float PopScale = 1.35f;
         private const float RingStartScale = 3f;
-        /// <summary>How far the pointer may stray while dragging or holding, in circle sizes.</summary>
-        private const float SliderFollowRadius = 0.9f;
-        private const float HoldRadius = 0.75f;
+        /// <summary>How far the pointer may stray while dragging or holding, in canvas pixels.</summary>
+        private const float SliderFollowRadius = 135f;
+        private const float HoldRadius = 112f;
         private const float EndPause = 2f;
-        private const float BarWidth = 420f;
+        /// <summary>The red flash and the small shake after a mistake.</summary>
+        public const float HurtSeconds = 0.2f;
+        public const float HurtShakePixels = 6f;
+        private const float FlashAlpha = 0.45f;
+        private static readonly Color HurtColor = new Color32(0xFF, 0x00, 0x00, 255);
 
-        private static readonly Color32[] NumberColors =
+        /// <summary>One colour for each tool, in tool-key order.</summary>
+        private static readonly Color32[] ToolColors =
         {
-            new Color32(56, 189, 248, 255), new Color32(45, 212, 191, 255),
-            new Color32(167, 139, 250, 255), new Color32(251, 191, 36, 255)
+            new Color32(56, 189, 248, 255), new Color32(45, 212, 191, 255), new Color32(251, 191, 36, 255),
+            new Color32(167, 139, 250, 255), new Color32(244, 114, 182, 255)
         };
 
         private sealed class Circle
@@ -37,6 +49,7 @@ namespace Potter
 
         private readonly List<Circle> circles = new List<Circle>();
         private readonly List<Image> toolBoxes = new List<Image>();
+        private readonly List<Image> toolEdges = new List<Image>();
         private readonly List<Text> toolStates = new List<Text>();
         private readonly Dictionary<string, Sprite> icons = new Dictionary<string, Sprite>();
         private readonly SongClock clock = new SongClock();
@@ -46,12 +59,17 @@ namespace Potter
         private SurgeryChart chart;
         private SurgerySim sim;
         private ToolBelt belt;
-        private RectTransform world, decals, field, ball, bloodFill, heartOrgan;
+        private RectTransform world, decals, field, ball, heartOrgan;
         private RectTransform[] lungs;
         private SurgicalArmPivot arm;
         private CameraLens lens;
-        private Text vitals, feedback, alert, progress, combo, center;
-        private float shakeLeft, circleScale = 1f, endingFor;
+        private SurgeryHud hud;
+        private Image flash;
+        private Text feedback, alert, progress, combo, center, controls;
+        private int held;
+        private readonly List<string> carried = new List<string>();
+        private float shakeLeft, shakeSeconds = SurgeryFx.ShakeSeconds, shakePixels, flashLeft;
+        private float circleScale = 1f, endingFor;
         private bool ending, left;
 
         /// <summary>Set before the screen opens to get the same circle places again. Used by tests.</summary>
@@ -62,8 +80,17 @@ namespace Potter
         public SurgicalArmPivot Arm => arm;
         public double SongTime => clock.Now;
         public float ShakeLeft => shakeLeft;
+        /// <summary>How far the current shake may move the picture, in canvas pixels.</summary>
+        public float ShakePixels => shakePixels;
+        public float FlashAlphaNow => flash.color.a;
+        public SurgeryHud Hud => hud;
+        /// <summary>Mistakes shown so far: missed notes, wrong tools and taps that hit nothing.</summary>
+        public int Hurts { get; private set; }
         public float HeartScale => heartOrgan.localScale.x;
         public RectTransform CircleRect(int i) => circles[i].root;
+        /// <summary>The tool in the hand, as a tool-key slot: 0 Scalpel to 4 Bone Saw.</summary>
+        public int HeldTool => held;
+        public RectTransform ToolSlot(int i) => (RectTransform)toolEdges[i].transform;
 
         protected override void Build()
         {
@@ -71,12 +98,17 @@ namespace Potter
             track = TrackListSO.Load().tracks[DifficultyRules.Index(file.difficulty)];
             var seed = NextSeed ?? Environment.TickCount;
             NextSeed = null;
-            chart = SurgeryChart.Generate(track.bpm, track.firstBeat, file.difficulty, track.clip.length, seed);
+            belt = ToolBelt.FromSave();
+            carried.Clear();
+            foreach (var id in ToolKeys.Ids)
+                if (belt.SlotOf(id) >= 0) carried.Add(id);
+            // The first carried tool starts in the hand; with none there is only the Scalpel.
+            held = Mathf.Max(0, Array.IndexOf(ToolKeys.Ids, carried.Count > 0 ? carried[0] : ToolKeys.Ids[0]));
+            chart = SurgeryChart.Generate(track, file.difficulty, track.clip.length, seed, carried);
             sim = new SurgerySim(chart, new SurgeryRun());
             sim.Judged += ShowHit;
             sim.HoldStarted += ShowHoldStart;
             sim.OrganFailed += ShowOrganFailed;
-            belt = ToolBelt.FromSave();
             var catalog = ToolCatalogSO.Load();
             foreach (var tool in catalog.Tools) icons[tool.toolId] = tool.icon;
 
@@ -86,10 +118,17 @@ namespace Potter
 
             var music = Flow.Music;
             music.Stop();
+            music.pitch = 1f; // the chart is timed to the song at its own speed
             music.clip = track.clip;
             music.loop = false;
             clock.Play(music, 0);
         }
+
+        /// <summary>The ids of the tools brought into this surgery, in tool-key order.</summary>
+        public IReadOnlyList<string> Carried => carried;
+        public float ApproachSeconds => (float)chart.ApproachSeconds;
+
+        private bool IsCarried(int slot) => carried.Contains(ToolKeys.Ids[slot]);
 
         private void BuildWorld()
         {
@@ -100,6 +139,11 @@ namespace Potter
             lungs = new RectTransform[Art.lungs.Length];
             for (var i = 0; i < lungs.Length; i++) lungs[i] = ArtUi.Piece(stage, Art.lungs[i]).rectTransform;
             heartOrgan = ArtUi.Piece(stage, Art.heartOrgan).rectTransform;
+
+            // Over the patient and under the circles, so the flash never hides the next beat.
+            flash = UiKit.Fill(world, "HurtFlash").gameObject.AddComponent<Image>();
+            flash.raycastTarget = false;
+            flash.color = new Color(HurtColor.r, HurtColor.g, HurtColor.b, 0f);
 
             decals = UiKit.Fill(world, "Decals");
             field = UiKit.Fill(world, "Field");
@@ -119,27 +163,36 @@ namespace Potter
             rect.anchoredPosition = Vector2.zero;
         }
 
+        private static int ToolSlotOf(SurgeryNote note) => Mathf.Max(0, Array.IndexOf(ToolKeys.Ids, note.tool));
+
         private Circle MakeCircle(SurgeryNote note)
         {
-            var color = NumberColors[note.number - 1];
+            var slot = ToolSlotOf(note);
+            var color = ToolColors[slot];
 
             var root = UiKit.Node(field, Vector2.zero, Vector2.one * CircleSize, "Circle");
             Pin(root, note.x, note.y);
             root.SetAsFirstSibling(); // the earlier circle is drawn on top
             UiKit.Box(root, Vector2.zero, root.sizeDelta, UiKit.Outline, UiKit.Circle);
             UiKit.Box(root, Vector2.zero, root.sizeDelta * 0.92f, Color.white, UiKit.Circle);
-            UiKit.Box(root, Vector2.zero, root.sizeDelta * 0.8f, color, UiKit.Circle);
+            UiKit.Box(root, Vector2.zero, root.sizeDelta * 0.82f, color, UiKit.Circle);
+            UiKit.Box(root, Vector2.zero, root.sizeDelta * 0.62f, UiKit.Cream, UiKit.Circle);
             RectTransform fill = null;
             if (note.type == NoteType.ClampHold)
             {
-                fill = UiKit.Box(root, Vector2.zero, root.sizeDelta * 0.8f, new Color32(255, 255, 255, 170), UiKit.Circle)
-                    .rectTransform;
+                fill = UiKit.Box(root, Vector2.zero, root.sizeDelta * 0.82f, new Color32(255, 255, 255, 170),
+                    UiKit.Circle).rectTransform;
                 fill.localScale = Vector3.zero;
             }
-            UiKit.Title(root, note.number.ToString(), 60, Vector2.zero, root.sizeDelta);
+            // The tool to hold, and the key that picks it.
+            if (icons.TryGetValue(note.tool, out var icon))
+                UiKit.Box(root, Vector2.zero, Vector2.one * CircleSize * 0.6f, Color.white, icon).preserveAspect = true;
+            var badge = UiKit.Box(root, Vector2.one * CircleSize * 0.35f, Vector2.one * CircleSize * 0.4f,
+                UiKit.Outline, UiKit.Circle);
+            KeyText(badge.transform, ToolKeys.Label(slot), 28, Vector2.zero, new Vector2(44, 36));
             if (note.type != NoteType.Tap)
-                UiKit.Title(root, note.type == NoteType.IncisionSlider ? "DRAG" : "HOLD", 24,
-                    new Vector2(0, -44), new Vector2(120, 30));
+                UiKit.Title(root, note.type == NoteType.IncisionSlider ? "DRAG" : "HOLD", 22,
+                    new Vector2(0, -CircleSize * 0.35f), new Vector2(120, 28));
             var ring = UiKit.Box(root, Vector2.zero, root.sizeDelta, color, UiKit.Ring).rectTransform;
             var group = root.gameObject.AddComponent<CanvasGroup>();
             root.gameObject.SetActive(false);
@@ -167,52 +220,56 @@ namespace Potter
             return new Circle { root = root, ring = ring, fill = fill, group = group, trackGroup = trackGroup, note = note };
         }
 
+        /// <summary>A key's name, shrunk to fit if it is a long one.</summary>
+        private static Text KeyText(Transform parent, string key, int size, Vector2 position, Vector2 area)
+        {
+            var label = UiKit.Label(parent, key, size, position, area);
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 10;
+            label.resizeTextMaxSize = size;
+            return label;
+        }
+
         private void BuildHud()
         {
-            var left = Corner(new Vector2(0, 1), new Vector2(300, -90), new Vector2(560, 150));
-            UiKit.Label(left, file.patientName, 36, new Vector2(0, 38), new Vector2(530, 44)).color = UiKit.Ink;
-            UiKit.Label(left, file.condition, 22, new Vector2(0, -2), new Vector2(530, 32)).color = UiKit.Ink;
-            UiKit.Label(left, $"{track.title}  -  {DifficultyRules.Name(file.difficulty)}", 22, new Vector2(0, -38),
-                new Vector2(530, 30)).color = UiKit.Grape;
-
-            var right = Corner(new Vector2(1, 1), new Vector2(-260, -90), new Vector2(480, 150));
-            UiKit.Label(right, "BLOOD", 24, new Vector2(0, 48), new Vector2(440, 30)).color = UiKit.Ink;
-            var back = UiKit.Box(right, new Vector2(0, 16), new Vector2(BarWidth, 24), UiKit.Outline);
-            bloodFill = UiKit.Box(back.transform, Vector2.zero, new Vector2(BarWidth, 18), UiKit.Red).rectTransform;
-            bloodFill.anchorMin = bloodFill.anchorMax = bloodFill.pivot = new Vector2(0, 0.5f);
-            vitals = UiKit.Label(right, "", 22, new Vector2(0, -36), new Vector2(460, 60));
-            vitals.color = UiKit.Ink;
+            hud = SurgeryHud.Create(transform, file, Art.Portrait(file.caseId, false),
+                Art.Portrait(file.caseId, true), (float)track.bpm, track.firstBeat);
+            var song = UiKit.Title(transform, $"{track.title}  -  {DifficultyRules.Name(file.difficulty)}", 22,
+                Vector2.zero, new Vector2(520, 30));
+            Pin(song.rectTransform, 0f, 1f);
+            song.rectTransform.anchoredPosition = new Vector2(284, -154);
+            song.alignment = TextAnchor.MiddleLeft;
 
             alert = Anchored(UiKit.Title(transform, "", 34, Vector2.zero, new Vector2(1500, 50)), 0.5f, 0.8f);
             alert.color = UiKit.Gold;
             center = Anchored(UiKit.Title(transform, "", 90, Vector2.zero, new Vector2(1500, 140)), 0.5f, 0.56f);
             feedback = Anchored(UiKit.Title(transform, "", 44, Vector2.zero, new Vector2(900, 56)), 0.5f, 0.17f);
+            controls = Anchored(UiKit.Title(transform,
+                "Mouse: aim      Click / Z / X / Space: hit      tool keys: pick a tool      F: tool power", 30,
+                Vector2.zero, new Vector2(1500, 40)), 0.5f, 0.45f);
             combo = Anchored(UiKit.Title(transform, "", 64, Vector2.zero, new Vector2(320, 90)), 0.09f, 0.12f);
-            progress = Anchored(UiKit.Title(transform, "", 26, Vector2.zero, new Vector2(360, 70)), 0.1f, 0.045f);
+            progress = Anchored(UiKit.Title(transform, "", 26, Vector2.zero, new Vector2(360, 104)), 0.1f, 0.06f);
 
-            for (var i = 0; i < belt.Count; i++)
+            // All five tools are on the tray. Only a carried one can be picked; the rest are dimmed.
+            for (var i = 0; i < ToolKeys.Count; i++)
             {
-                var x = (i - (belt.Count - 1) * 0.5f) * 190f;
-                var slot = UiKit.Card(transform, Vector2.zero, new Vector2(180, 100), UiKit.Cream);
-                var edge = (RectTransform)slot.transform.parent;
+                var x = (i - (ToolKeys.Count - 1) * 0.5f) * 190f;
+                var fill = UiKit.Card(transform, Vector2.zero, new Vector2(182, 112), UiKit.Cream);
+                var edge = (RectTransform)fill.transform.parent;
                 edge.anchorMin = edge.anchorMax = new Vector2(0.5f, 0f);
-                edge.anchoredPosition = new Vector2(x, 62);
-                var icon = UiKit.Box(slot.transform, new Vector2(-44, 0), new Vector2(64, 64), Color.white, belt[i].icon);
-                icon.preserveAspect = true;
-                icon.enabled = belt[i].icon != null;
-                UiKit.Label(slot.transform, (i + 1).ToString(), 34, new Vector2(42, 18), new Vector2(80, 40)).color = UiKit.Ink;
-                toolBoxes.Add(slot);
-                toolStates.Add(UiKit.Label(slot.transform, "", 20, new Vector2(42, -20), new Vector2(90, 30)));
+                edge.anchoredPosition = new Vector2(x, 66);
+                if (icons.TryGetValue(ToolKeys.Ids[i], out var sprite))
+                    UiKit.Box(fill.transform, new Vector2(-46, 10), new Vector2(64, 64), Color.white, sprite)
+                        .preserveAspect = true;
+                KeyText(fill.transform, ToolKeys.Label(i), 38, new Vector2(40, 22), new Vector2(84, 44)).color =
+                    UiKit.Ink;
+                KeyText(fill.transform, ToolKeys.Names[i], 19, new Vector2(38, -14), new Vector2(98, 26)).color =
+                    UiKit.Ink;
+                toolStates.Add(UiKit.Label(fill.transform, "", 18, new Vector2(0, -39), new Vector2(166, 24)));
+                if (!IsCarried(i)) edge.gameObject.AddComponent<CanvasGroup>().alpha = 0.35f;
+                toolBoxes.Add(fill);
+                toolEdges.Add(edge.GetComponent<Image>());
             }
-        }
-
-        private Transform Corner(Vector2 anchor, Vector2 position, Vector2 size)
-        {
-            var fill = UiKit.Card(transform, Vector2.zero, size, new Color32(253, 240, 240, 225));
-            var edge = (RectTransform)fill.transform.parent;
-            edge.anchorMin = edge.anchorMax = anchor;
-            edge.anchoredPosition = position;
-            return fill.transform;
         }
 
         private static Text Anchored(Text text, float x, float y)
@@ -235,17 +292,26 @@ namespace Potter
             }
 
             var judgeTime = now - GameSettings.HitOffsetMs / 1000.0;
+            var pointer = UnifiedInputAdapter.PointerPosition;
+
+            // The tool is read before the tap, so picking and hitting on one frame counts.
+            var key = ToolKeys.Pressed();
+            if (key >= 0) SelectTool(key);
+            var clicked = UnifiedInputAdapter.ClickPressed;
+            var onTray = clicked && GrabFromTray(pointer);
+            if (UnifiedInputAdapter.PowerPressed) UsePower();
             ApplyTools(now);
 
-            // Clicks are read before late notes expire, so a click on the last frame still counts.
-            var pointer = UnifiedInputAdapter.PointerPosition;
-            if (UnifiedInputAdapter.HitPressed && PointerOver(sim.Run.nextNote, pointer)) sim.Press(judgeTime);
-            if (sim.Holding)
-                sim.Hold(judgeTime, UnifiedInputAdapter.HitHeld && PointerOnHold(sim.HeldIndex, pointer, now));
+            // A hold that has been let go or run out is judged first, so it cannot swallow the
+            // next hit. Hits are read before late notes expire, so one on the last frame counts.
+            KeepHold(judgeTime, pointer, now);
+            // A click on the tray picks a tool; it is not also a hit.
+            var hit = UnifiedInputAdapter.KeyTapPressed || (clicked && !onTray);
+            if (hit) TryRegisterHit(pointer, clock.DspNow);
             sim.Tick(judgeTime);
 
             Refresh(now);
-            arm.Follow(pointer, UnifiedInputAdapter.HitHeld);
+            arm.Follow(pointer, hit || clicked);
 
             var last = chart.Notes.Count == 0 ? 0 : chart.Notes[chart.Notes.Count - 1].EndTime;
             if (sim.Lost) BeginEnd("PATIENT LOST", UiKit.Red);
@@ -254,14 +320,105 @@ namespace Potter
 
         // ---- rules on screen -------------------------------------------------
 
-        /// <summary>The number keys. A tool that would do nothing is not spent.</summary>
-        public override void Number(int key)
+        private bool RightTool(int index) => index < circles.Count && ToolSlotOf(circles[index].note) == held;
+
+        private void KeepHold(double judgeTime, Vector2 pointer, double songTime)
         {
-            var slot = key - 1;
+            if (!sim.Holding) return;
+            var index = sim.HeldIndex;
+            sim.Hold(judgeTime, UnifiedInputAdapter.GrabHeld && PointerOnHold(index, pointer, songTime),
+                RightTool(index));
+        }
+
+        /// <summary>
+        /// One hit at a screen position and an AudioSettings.dspTime. Inside a circle it always
+        /// gives an answer: Perfect, Good, OK, Wrong Tool or Miss.
+        /// </summary>
+        public void TryRegisterHit(Vector2 pointerPos, double dspTime)
+        {
+            if (ending) return;
+            var judgeTime = clock.SongTimeAt(dspTime) - GameSettings.HitOffsetMs / 1000.0;
+            var index = CircleAt(pointerPos);
+            if (index < 0)
+            {
+                // Beside every circle. Not while a note is being held.
+                if (!sim.Holding) Hurt();
+                return;
+            }
+            // Another press on the circle that is being held is part of the hold.
+            if (sim.Holding && index == sim.HeldIndex) return;
+            if (sim.Holding) sim.Hold(judgeTime, false);
+            if (sim.Lost) return;
+
+            var error = judgeTime - circles[index].note.time;
+            var tooEarly = index == sim.Run.nextNote
+                ? error < -SurgeryRules.EarlyReach
+                : error < -SurgeryRules.OkWindow; // the notes before it are still to be hit
+            if (tooEarly)
+            {
+                TooEarly(index);
+                return;
+            }
+            sim.SkipTo(index);
+            if (sim.Run.nextNote == index) sim.Press(judgeTime, RightTool(index));
+        }
+
+        /// <summary>The earliest circle on screen whose hit area has this point, or -1.</summary>
+        public int CircleAt(Vector2 screenPosition)
+        {
+            for (var i = sim.Run.nextNote; i < circles.Count; i++)
+                if (PointerOver(i, screenPosition)) return i;
+            return -1;
+        }
+
+        /// <summary>Said as a miss, but the circle stays: it can still be hit on the beat.</summary>
+        private void TooEarly(int index)
+        {
+            var note = circles[index].note;
+            feedback.text = "MISS  -  too early";
+            feedback.color = UiKit.Red;
+            Burst(new Vector2(note.x, note.y), "MISS", UiKit.Red);
+            Hurt();
+        }
+
+        /// <summary>Puts a tool in the hand. 0 Scalpel to 4 Bone Saw.</summary>
+        public void SelectTool(int slot)
+        {
+            if (ending || slot < 0 || slot >= ToolKeys.Count || slot == held || !IsCarried(slot)) return;
+            held = slot;
+            Sfx.Play(CueSynth.Clamp);
+        }
+
+        /// <summary>A tool on the tray can also be clicked. True if the click was on the tray.</summary>
+        private bool GrabFromTray(Vector2 pointer)
+        {
+            for (var i = 0; i < toolEdges.Count; i++)
+                if (RectTransformUtility.RectangleContainsScreenPoint(ToolSlot(i), pointer, null))
+                {
+                    SelectTool(i);
+                    return true;
+                }
+            return false;
+        }
+
+        /// <summary>What the patient does about a mistake. It does not change the score.</summary>
+        private void Hurt()
+        {
+            Hurts++;
+            flashLeft = HurtSeconds;
+            Shake(HurtShakePixels, HurtSeconds);
+            hud.Hurt(clock.Now);
+            Sfx.Play(CueSynth.Hurt);
+        }
+
+        /// <summary>The held tool's power, if it is carried. A power that would do nothing is not spent.</summary>
+        public void UsePower()
+        {
+            var id = ToolKeys.Ids[held];
+            var slot = belt.SlotOf(id);
             var now = clock.Now;
             if (ending || !belt.CanUse(slot, now)) return;
 
-            var id = belt[slot].toolId;
             if (id == ToolIds.Scissors)
             {
                 var blood = Math.Min(sim.Run.combo, ToolRules.ScissorsMaxBlood);
@@ -274,7 +431,7 @@ namespace Potter
                 sim.RestoreBlood(ToolRules.HemostatBlood);
             }
             belt.Use(slot, now);
-            Sfx.Play(CueSynth.Clamp);
+            Sfx.Play(CueSynth.Buy);
         }
 
         private void ApplyTools(double now)
@@ -283,21 +440,29 @@ namespace Potter
                 ? ToolRules.SuctionBloodPerMiss : SurgeryRules.BloodLostPerMiss;
             sim.GoodCountsAsPerfect = belt.IsActive(ToolIds.BoneSaw, now);
 
-            var scale = belt.IsActive(ToolIds.Forceps, now) ? ToolRules.ForcepsCircleScale : 1f;
+            var scale = belt.IsActive(ToolIds.Scalpel, now) ? ToolRules.ScalpelCircleScale : 1f;
             if (scale != circleScale)
             {
                 circleScale = scale;
                 foreach (var circle in circles) circle.root.localScale = Vector3.one * scale;
             }
 
+            var next = sim.Run.nextNote;
+            var wanted = next < circles.Count ? ToolSlotOf(circles[next].note) : -1;
             for (var i = 0; i < toolStates.Count; i++)
             {
-                var active = belt.ActiveLeft(i, now);
-                var wait = belt.RechargeLeft(i, now);
-                toolStates[i].text = active > 0f ? $"ON {Mathf.CeilToInt(active)}s"
-                    : wait > 0f ? $"{Mathf.CeilToInt(wait)}s" : "ready";
-                toolStates[i].color = wait > 0f ? UiKit.Grape : new Color32(24, 140, 90, 255);
-                toolBoxes[i].color = active > 0f ? (Color)UiKit.Mint : UiKit.Cream;
+                var slot = belt.SlotOf(ToolKeys.Ids[i]);
+                var active = slot < 0 ? 0f : belt.ActiveLeft(slot, now);
+                var wait = slot < 0 ? 0f : belt.RechargeLeft(slot, now);
+                var state = slot < 0 ? "" : active > 0f ? $"ON {Mathf.CeilToInt(active)}s"
+                    : wait > 0f ? $"power {Mathf.CeilToInt(wait)}s" : "power ready";
+                // What the next circle asks for is called out until it is in the hand.
+                var asked = i == wanted && i != held;
+                toolStates[i].text = slot < 0 ? "not carried" : asked ? "NEXT" : i == held ? "IN HAND" : state;
+                toolStates[i].color = asked ? UiKit.Red : wait > 0f ? UiKit.Grape : new Color32(24, 140, 90, 255);
+                toolBoxes[i].color = i == held ? (Color)ToolColors[i] : active > 0f ? (Color)UiKit.Mint : UiKit.Cream;
+                toolEdges[i].color = asked ? (Color)UiKit.Gold : UiKit.Outline;
+                toolEdges[i].transform.localScale = Vector3.one * (i == held ? 1.1f : 1f);
             }
         }
 
@@ -305,7 +470,7 @@ namespace Potter
         public bool PointerOver(int index, Vector2 screenPosition) =>
             index >= 0 && index < circles.Count && circles[index].root.gameObject.activeSelf
             && RectTransformUtility.ScreenPointToLocalPointInRectangle(circles[index].root, screenPosition, null, out var local)
-            && local.magnitude <= CircleSize * 0.55f;
+            && local.magnitude <= HitRadius;
 
         /// <summary>True if the pointer is still on the slider ball or the held circle.</summary>
         private bool PointerOnHold(int index, Vector2 screenPosition, double songTime)
@@ -314,7 +479,7 @@ namespace Potter
             var radius = circle.note.type == NoteType.IncisionSlider ? SliderFollowRadius : HoldRadius;
             return RectTransformUtility.ScreenPointToLocalPointInRectangle(field, screenPosition, null, out var local)
                    && Vector2.Distance(local, InField(BallPlace(circle.note, songTime)))
-                   <= CircleSize * radius * circleScale;
+                   <= radius * circleScale;
         }
 
         private Vector2 InField(Vector2 viewport) => Vector2.Scale(viewport - field.pivot, field.rect.size);
@@ -356,21 +521,19 @@ namespace Potter
                 ball.localScale = Vector3.one * circleScale;
             }
 
-            if (run.nextNote < circles.Count && icons.TryGetValue(circles[run.nextNote].note.tool, out var icon))
-                arm.HoldTool(icon);
+            if (icons.TryGetValue(ToolKeys.Ids[this.held], out var icon)) arm.HoldTool(icon);
 
-            var patient = sim.Vitals;
-            vitals.text = $"Heart {patient.HeartRateBpm:0} bpm    Blood {patient.BloodVolumeMl:0} ml\n" +
-                          $"Anesthesia {patient.AnesthesiaPct:0}%";
-            bloodFill.sizeDelta = new Vector2(BarWidth * run.blood / 100f, 18);
+            hud.Tick(songTime, run.blood, run.misses + run.wrongTools);
             combo.text = run.combo > 1 ? $"{run.combo}x" : "";
-            progress.text = $"Accuracy {run.Accuracy(run.nextNote)}%\nNote {run.nextNote}/{circles.Count}";
+            progress.text = $"Score {run.score}\nAccuracy {run.Accuracy(run.nextNote)}%\nNote {run.nextNote}/{circles.Count}";
             alert.text = run.organActive
                 ? $"ORGAN FAILING!  {SurgeryRules.OrganHitsNeeded - run.organHits} good hits in a row  -  " +
                   $"{Mathf.Max(0f, (float)(run.organDeadline - songTime)):0.0} s"
                 : "";
             var untilFirst = circles.Count > 0 ? circles[0].note.time - songTime : 0;
-            center.text = run.nextNote == 0 && untilFirst > ApproachSeconds ? "GET READY" : "";
+            var waiting = run.nextNote == 0 && untilFirst > ApproachSeconds;
+            center.text = waiting ? "GET READY" : "";
+            controls.gameObject.SetActive(waiting);
         }
 
         // ---- effects ----------------------------------------------------------
@@ -379,8 +542,11 @@ namespace Potter
         {
             var delta = Time.deltaTime;
             shakeLeft = Mathf.Max(0f, shakeLeft - delta);
-            var reach = SurgeryFx.ShakeAmplitude * SurgeryFx.ShakePixelsPerUnit * (shakeLeft / SurgeryFx.ShakeSeconds);
+            var reach = shakePixels * (shakeLeft / shakeSeconds);
             world.anchoredPosition = shakeLeft > 0f ? Random.insideUnitCircle * reach : Vector2.zero;
+
+            flashLeft = Mathf.Max(0f, flashLeft - delta);
+            flash.color = new Color(HurtColor.r, HurtColor.g, HurtColor.b, FlashAlpha * (flashLeft / HurtSeconds));
 
             // The organs kick on each beat of the song.
             var beats = (songTime - chart.FirstBeat) / chart.BeatSeconds;
@@ -393,13 +559,18 @@ namespace Potter
             lens.Tick(delta);
         }
 
-        private void Shake() => shakeLeft = SurgeryFx.ShakeSeconds;
+        private void Shake(float pixels, float seconds)
+        {
+            shakePixels = pixels;
+            shakeSeconds = seconds;
+            shakeLeft = seconds;
+        }
 
         private void ShowOrganFailed()
         {
             feedback.text = $"ORGAN DAMAGED  -{SurgeryRules.OrganFailBloodLost:0}% blood";
             feedback.color = UiKit.Red;
-            Shake();
+            Shake(SurgeryFx.ShakeAmplitude * SurgeryFx.ShakePixelsPerUnit, SurgeryFx.ShakeSeconds);
             lens.Splat();
         }
 
@@ -417,20 +588,30 @@ namespace Potter
 
         private void ShowHit(HitResult hit)
         {
-            var word = hit.grade.ToString().ToUpperInvariant();
+            var word = hit.grade == HitGrade.WrongTool ? "WRONG TOOL" : hit.grade.ToString().ToUpperInvariant();
             var color = UiKit.GradeColor(hit.grade);
-            feedback.text = double.IsNaN(hit.error) ? word : $"{word}  {hit.error * 1000:+0;-0;0} ms";
+            var note = circles[hit.noteIndex].note;
+            var needed = ToolSlotOf(note);
+            feedback.text = hit.grade == HitGrade.WrongTool
+                ? $"WRONG TOOL  -  it needed {ToolKeys.Names[needed]} [{ToolKeys.Label(needed)}]"
+                : double.IsNaN(hit.error) ? word : $"{word}  {hit.error * 1000:+0;-0;0} ms";
             feedback.color = color;
 
-            Sfx.Play(hit.grade == HitGrade.Perfect ? CueSynth.Perfect
-                : hit.grade == HitGrade.Good ? CueSynth.Good : CueSynth.Miss);
+            // A wrong tool or a miss also gets the patient's cry, from Hurt below.
+            var failed = hit.grade == HitGrade.Miss || hit.grade == HitGrade.WrongTool;
+            if (hit.grade == HitGrade.WrongTool) Sfx.Play(CueSynth.WrongTool);
+            if (!failed)
+                Sfx.Play(hit.grade == HitGrade.Perfect ? CueSynth.Perfect : CueSynth.Good);
 
-            var note = circles[hit.noteIndex].note;
-            var at = hit.grade == HitGrade.Miss ? new Vector2(note.x, note.y) : new Vector2(note.endX, note.endY);
+            var at = failed ? new Vector2(note.x, note.y) : new Vector2(note.endX, note.endY);
             Burst(at, word, color);
-            if (hit.grade != HitGrade.Miss) return;
+            if (!failed)
+            {
+                Pop(hit.noteIndex, at);
+                return;
+            }
 
-            Shake();
+            Hurt();
             Splat(at, 170f);
             lens.Splat();
         }
@@ -449,6 +630,25 @@ namespace Potter
             }
             var group = node.gameObject.AddComponent<CanvasGroup>();
             UiMotion.Run(this, 3.5f, t => group.alpha = 0.85f * (1f - t * t), () => Destroy(node.gameObject));
+        }
+
+        /// <summary>A copy of the hit circle swells and fades out, without its closing ring.</summary>
+        private void Pop(int index, Vector2 viewport)
+        {
+            var copy = Instantiate(circles[index].root.gameObject, field, false);
+            copy.name = "Pop";
+            copy.SetActive(true);
+            var rect = (RectTransform)copy.transform;
+            Pin(rect, viewport.x, viewport.y);
+            var ring = rect.GetChild(rect.childCount - 1); // made last, in MakeCircle
+            ring.gameObject.SetActive(false);
+            var group = copy.GetComponent<CanvasGroup>();
+            var size = circleScale;
+            UiMotion.Run(this, PopSeconds, t =>
+            {
+                rect.localScale = Vector3.one * size * Mathf.Lerp(1f, PopScale, UiMotion.EaseOut(t));
+                group.alpha = 1f - t * t;
+            }, () => Destroy(copy));
         }
 
         /// <summary>The grade floats up from the circle.</summary>
@@ -473,6 +673,7 @@ namespace Potter
         private void BeginEnd(string words, Color color)
         {
             ending = true;
+            if (sim.Lost) hud.Flatline();
             center.text = words;
             center.color = color;
             alert.text = "";
@@ -481,6 +682,8 @@ namespace Potter
 
         private void EndTick()
         {
+            // The monitor keeps running while the screen fades out.
+            hud.Tick(clock.Now, sim.Run.blood, sim.Run.misses + sim.Run.wrongTools);
             endingFor += Time.deltaTime;
             MusicFade = Mathf.Clamp01(1f - endingFor / EndPause);
             if (endingFor < EndPause) return;
@@ -504,8 +707,9 @@ namespace Potter
 
             Flow.Result = new SurgeryResult
             {
-                lost = lost, accuracy = accuracy, perfects = sim.Run.perfects, goods = sim.Run.goods,
-                misses = sim.Run.misses, maxCombo = sim.Run.maxCombo, coins = coins, totalCoins = saved.coins
+                lost = lost, accuracy = accuracy, score = sim.Run.score, perfects = sim.Run.perfects,
+                goods = sim.Run.goods, oks = sim.Run.oks,
+                wrongTools = sim.Run.wrongTools, misses = sim.Run.misses, maxCombo = sim.Run.maxCombo, coins = coins, totalCoins = saved.coins
             };
             Flow.Go(GameState.PostOpShop);
         }

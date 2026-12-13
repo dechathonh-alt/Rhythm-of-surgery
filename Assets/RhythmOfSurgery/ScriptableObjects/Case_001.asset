@@ -15,4 +15,6 @@ MonoBehaviour:
   caseId: CASE-001
   patientName: Somchai Wong
   condition: Gunshot wound to the leg
+  age: 45
+  procedure: Bullet removal
   difficulty: 2

@@ -28,6 +28,12 @@ namespace Potter
             latest = fromSeconds - LeadSeconds;
         }
 
+        /// <summary>AudioSettings.dspTime now, with the same filling in as <see cref="Now"/>.</summary>
+        public double DspNow => songStart + Now;
+
+        /// <summary>The song position at a dspTime.</summary>
+        public double SongTimeAt(double dspTime) => dspTime - songStart;
+
         public double Now
         {
             get

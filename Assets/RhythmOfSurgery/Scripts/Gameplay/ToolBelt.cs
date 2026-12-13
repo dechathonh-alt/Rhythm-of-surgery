@@ -4,7 +4,7 @@ namespace Potter
 {
     public static class ToolIds
     {
-        public const string Forceps = "forceps";
+        public const string Scalpel = "scalpel";
         public const string Scissors = "scissors";
         public const string Hemostat = "hemostat";
         public const string SuctionTip = "suction_tip";
@@ -15,14 +15,14 @@ namespace Potter
     public static class ToolRules
     {
         public const float HemostatBlood = 15f;
-        public const float ForcepsCircleScale = 1.2f;
+        public const float ScalpelCircleScale = 1.2f;
         public const float SuctionBloodPerMiss = 6f;
         public const int ScissorsMaxBlood = 10;
     }
 
     /// <summary>
-    /// The carried tools, in number-key order, with their timers. The caller passes the clock,
-    /// so it works with song time.
+    /// The powers of the carried tools, with their timers. The caller passes the clock, so it
+    /// works with song time.
     /// </summary>
     public sealed class ToolBelt
     {

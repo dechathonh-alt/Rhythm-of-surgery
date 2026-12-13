@@ -3,13 +3,13 @@ using UnityEngine;
 
 namespace Potter
 {
-    /// <summary>The six screens of the game. There are no others.</summary>
-    public enum GameState { TitleHeart, CaseDrawer, FolderInHand, ToolPrep, SurgeryOsu, PostOpShop }
+    /// <summary>The seven screens of the game. There are no others.</summary>
+    public enum GameState { TitleHeart, IntroCutscene, CaseDrawer, FolderInHand, ToolPrep, SurgeryOsu, PostOpShop }
 
     public struct SurgeryResult
     {
         public bool lost;
-        public int accuracy, perfects, goods, misses, maxCombo;
+        public int accuracy, score, perfects, goods, oks, wrongTools, misses, maxCombo;
         public int coins, totalCoins;
     }
 
@@ -45,6 +45,8 @@ namespace Potter
             // Read every frame so the sliders are heard at once. A screen may fade the music out.
             Music.volume = GameSettings.MusicVolume / 100f * Screen.MusicFade;
 
+            // While Settings waits for a new key, that key press belongs to Settings alone.
+            if (ToolKeys.Busy) return;
             if (UnifiedInputAdapter.CancelPressed) Screen.Cancel();
             else if (UnifiedInputAdapter.ConfirmPressed) Screen.Confirm();
             else if (UnifiedInputAdapter.NumberPressed >= 1) Screen.Number(UnifiedInputAdapter.NumberPressed);
@@ -76,6 +78,7 @@ namespace Potter
         {
             switch (state)
             {
+                case GameState.IntroCutscene: return go.AddComponent<ComicCutscenePlayer>();
                 case GameState.CaseDrawer: return go.AddComponent<CaseDrawerAnimator>();
                 case GameState.FolderInHand: return go.AddComponent<FolderInHandController>();
                 case GameState.ToolPrep:
@@ -85,12 +88,12 @@ namespace Potter
             }
         }
 
-        /// <summary>The easy song loops behind the menus.</summary>
+        /// <summary>The menu music loops behind every screen but the surgery.</summary>
         private void PlayMenuMusic()
         {
             var tracks = TrackListSO.Load();
-            if (tracks == null || tracks.tracks.Length == 0) return;
-            var clip = tracks.tracks[0].clip;
+            if (tracks == null || tracks.menu == null) return;
+            var clip = tracks.menu;
             if (Music.isPlaying && Music.clip == clip && Music.loop) return;
             Music.Stop();
             Music.clip = clip;

@@ -42,8 +42,11 @@ namespace Potter
 
         public bool Finished => Run.nextNote >= chart.Notes.Count;
 
-        /// <summary>A click on the next circle. The caller checks that the pointer is on it.</summary>
-        public void Press(double time)
+        /// <summary>
+        /// A tap on the next circle. The caller checks that the pointer is on it, and says whether
+        /// the player holds the tool the circle asks for.
+        /// </summary>
+        public void Press(double time, bool rightTool = true)
         {
             if (Finished || Holding || Lost) return;
 
@@ -51,9 +54,10 @@ namespace Potter
             var error = time - note.time;
             if (error < -SurgeryRules.EarlyReach) return;
 
-            var grade = SurgeryRules.Judge(error, note.window);
+            var grade = SurgeryRules.Judge(error);
+            if (!rightTool) grade = HitGrade.WrongTool;
             if (grade == HitGrade.Good && GoodCountsAsPerfect) grade = HitGrade.Perfect;
-            if (grade != HitGrade.Miss && note.duration > 0)
+            if (grade != HitGrade.Miss && grade != HitGrade.WrongTool && note.duration > 0)
             {
                 Holding = true;
                 heldGrade = grade;
@@ -66,19 +70,35 @@ namespace Potter
 
         /// <summary>
         /// Call every frame while <see cref="Holding"/>, before Tick. held is false once the button
-        /// is up or the pointer has left the target.
+        /// is up or the pointer has left the target. Changing tools part way scores WrongTool.
         /// </summary>
-        public void Hold(double time, bool held)
+        public void Hold(double time, bool held, bool rightTool = true)
         {
             if (!Holding || Lost) return;
 
             var note = chart.Notes[Run.nextNote];
             var progress = (time - note.time) / note.duration;
+            if (!rightTool)
+            {
+                Holding = false;
+                Apply(HitGrade.WrongTool, double.NaN, Run.nextNote++);
+                return;
+            }
             if (held && progress < 1.0) return;
 
             Holding = false;
             var complete = progress >= SurgeryRules.HoldToComplete - 1e-9;
             Apply(complete ? heldGrade : HitGrade.Miss, complete ? heldError : double.NaN, Run.nextNote++);
+        }
+
+        /// <summary>
+        /// Gives up, as misses, the notes before one the player has gone on to hit. Their windows
+        /// can still be open when notes are close together.
+        /// </summary>
+        public void SkipTo(int index)
+        {
+            while (!Holding && !Lost && !Finished && Run.nextNote < index)
+                Apply(HitGrade.Miss, double.NaN, Run.nextNote++);
         }
 
         public void RestoreBlood(float amount) => Run.blood = Math.Min(100f, Run.blood + amount);
@@ -122,12 +142,18 @@ namespace Potter
 
         private void Apply(HitGrade grade, double error, int noteIndex)
         {
-            if (grade == HitGrade.Miss)
+            if (grade == HitGrade.Miss || grade == HitGrade.WrongTool)
             {
-                Run.misses++;
+                var cost = BloodPerMiss;
+                if (grade == HitGrade.Miss) Run.misses++;
+                else
+                {
+                    Run.wrongTools++;
+                    cost = Math.Min(cost, SurgeryRules.BloodLostPerWrongTool);
+                }
                 Run.combo = 0;
                 Run.missStreak++;
-                Run.blood = Math.Max(0f, Run.blood - BloodPerMiss);
+                Run.blood = Math.Max(0f, Run.blood - cost);
                 Vitals.OnMiss();
                 if (Run.organActive) Run.organHits = 0;
             }
@@ -138,11 +164,18 @@ namespace Potter
                 if (grade == HitGrade.Perfect)
                 {
                     Run.perfects++;
+                    Run.score += SurgeryRules.PerfectScore;
                     Run.blood = Math.Min(100f, Run.blood + SurgeryRules.BloodGainedPerPerfect);
+                }
+                else if (grade == HitGrade.Good)
+                {
+                    Run.goods++;
+                    Run.score += SurgeryRules.GoodScore;
                 }
                 else
                 {
-                    Run.goods++;
+                    Run.oks++;
+                    Run.score += SurgeryRules.OkScore;
                 }
 
                 if (Run.organActive && ++Run.organHits >= SurgeryRules.OrganHitsNeeded)

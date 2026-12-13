@@ -17,6 +17,7 @@ namespace Potter
         public static readonly Color32 Gold = new Color32(255, 206, 84, 255);
         public static readonly Color32 Sky = new Color32(90, 205, 245, 255);
         public static readonly Color32 Red = new Color32(232, 64, 96, 255);
+        public static readonly Color32 Orange = new Color32(255, 138, 56, 255);
         public static readonly Color32 Ink = new Color32(46, 24, 60, 255);
         public static readonly Color32 Shade = new Color32(24, 8, 36, 190);
 
@@ -24,18 +25,19 @@ namespace Potter
         private const int RoundRadius = 24;
 
         private static Font font;
-        private static Sprite circle, ring, rounded, glow;
+        private static Sprite circle, ring, rounded, lamp;
 
         public static Sprite Circle => circle != null ? circle : circle = Disc(128, d => Mathf.Clamp01(64f - d));
         public static Sprite Ring => ring != null ? ring
             : ring = Disc(128, d => Mathf.Min(Mathf.Clamp01(64f - d), Mathf.Clamp01(d - 55f)));
-        /// <summary>A soft ring: clear in the middle, so it glows around a button.</summary>
-        public static Sprite Glow => glow != null ? glow
-            : glow = Disc(128, d => Mathf.Clamp01(1f - Mathf.Abs(d - 40f) / 24f));
+        /// <summary>A light: full in the middle, fading to nothing at the rim.</summary>
+        public static Sprite Lamp => lamp != null ? lamp
+            : lamp = Disc(128, d => Mathf.Clamp01((64f - d) / 30f));
         public static Sprite Rounded => rounded != null ? rounded : rounded = MakeRounded();
 
         public static Color GradeColor(HitGrade grade) =>
-            grade == HitGrade.Perfect ? (Color)Gold : grade == HitGrade.Good ? (Color)Sky : (Color)Red;
+            grade == HitGrade.Perfect ? (Color)Gold : grade == HitGrade.Good ? (Color)Sky
+            : grade == HitGrade.Ok ? (Color)Mint : grade == HitGrade.WrongTool ? (Color)Orange : (Color)Red;
 
         /// <summary>Makes the object a full-screen canvas designed at 1920 x 1080.</summary>
         public static Canvas MakeCanvas(GameObject go, int order = 0)
