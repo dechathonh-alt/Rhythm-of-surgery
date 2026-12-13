@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0f0356be799b6540aa5d7fc153633f6, type: 3}
+  m_Name: TrackList
+  m_EditorClassIdentifier: Assembly-CSharp::Potter.TrackListSO
+  tracks:
+  - title: Slow Pocket Funk
+    difficulty: Easy
+    clip: {fileID: 8300000, guid: 2f344fb41ce65de458ee8858097aa72b, type: 3}
+    bpm: 89.004
+    firstBeat: 0.796
+  - title: Pocket Funk Beat
+    difficulty: Medium
+    clip: {fileID: 8300000, guid: 47376a79a5c1dde48bbc5c34a5ab76df, type: 3}
+    bpm: 110.001
+    firstBeat: 0.0775
+  - title: High-Speed Funk
+    difficulty: Hard
+    clip: {fileID: 8300000, guid: c5711d344fe99434d870c9e80baa3833, type: 3}
+    bpm: 144.999
+    firstBeat: 0.4995

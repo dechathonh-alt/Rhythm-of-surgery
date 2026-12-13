@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa03aadf5da78eb46886963796b6051a, type: 3}
+  m_Name: ToolCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::Potter.ToolCatalogSO
+  tools:
+  - {fileID: 11400000, guid: 8305992587c33684fae145f9bc485b90, type: 2}
+  - {fileID: 11400000, guid: 235a9f2b66b18984782a0763bd737061, type: 2}
+  - {fileID: 11400000, guid: 83f5571fb81de0146ba280d2ae7b39c8, type: 2}
+  - {fileID: 11400000, guid: cbbdccaba66fb2c428d238feddfa9048, type: 2}
+  - {fileID: 11400000, guid: ab47d7eb43f0bf24db5617cc9b41e450, type: 2}
