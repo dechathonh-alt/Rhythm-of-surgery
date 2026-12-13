@@ -15,4 +15,6 @@ MonoBehaviour:
   caseId: Case_Appendix
   patientName: Mali Srisuk
   condition: Acute appendicitis
+  age: 27
+  procedure: Appendectomy
   difficulty: 1

@@ -4,27 +4,31 @@ using UnityEngine.UI;
 namespace Potter
 {
     /// <summary>
-    /// The surgeon's arm. The shoulder never moves; the arm turns and the sleeve grows so the
-    /// hand stays on the mouse.
+    /// The surgeon's arm. It reaches from a fixed shoulder on the side of the screen the mouse is
+    /// on, turns and grows its sleeve so the hand stays on the mouse, and pinches on a click.
     /// </summary>
     public sealed class SurgicalArmPivot : MonoBehaviour
     {
-        /// <summary>Where the shoulder is, as a share of the screen. Below the bottom edge.</summary>
-        public static readonly Vector2 ShoulderViewport = new Vector2(0.62f, -0.2f);
+        /// <summary>Where each shoulder is, as a share of the screen. Below the bottom edge.</summary>
+        public static readonly Vector2 LeftShoulder = new Vector2(0.38f, -0.2f);
+        public static readonly Vector2 RightShoulder = new Vector2(0.62f, -0.2f);
+        public const float PinchSeconds = 0.12f;
+        /// <summary>The mouse must go this far past the middle before the other arm comes in.</summary>
+        private const float SideSlack = 0.04f;
         /// <summary>The arm is a little see-through, so it never hides a circle.</summary>
         private const float ArmAlpha = 0.72f;
         private const float ArmScale = 1.5f;
         private const float MaxReach = 1900f;
-        private const int OpenFrame = 24, GripFrame = 20;
-        private const float GripSeconds = 0.08f;
 
         private RectTransform root, sleeve, hand, tool;
         private Image handImage, toolImage;
         private ArmFrame[] frames;
-        private float grip;
-        private int shown = -1;
+        private float pinchLeft;
+        private int column = 1, shown = -1;
 
         public Vector2 Shoulder => root.anchoredPosition;
+        public bool UsingLeftArm => column == 0;
+        public bool Pinching => pinchLeft > 0f;
         /// <summary>The hand's working point in screen pixels.</summary>
         public Vector2 TipOnScreen =>
             RectTransformUtility.WorldToScreenPoint(null, root.TransformPoint(Tip(hand.anchoredPosition.y)));
@@ -39,10 +43,8 @@ namespace Potter
 
         private void Build(GameArtSO art)
         {
-            frames = art.armFrames;
+            frames = art.surgeryHands;
             root = (RectTransform)transform;
-            root.anchorMin = root.anchorMax = ShoulderViewport;
-            root.anchoredPosition = Vector2.zero;
 
             var strip = UiKit.Box(root, Vector2.zero, Vector2.zero, Color.white, art.sleeve);
             sleeve = strip.rectTransform;
@@ -50,6 +52,7 @@ namespace Potter
             if (art.sleeve != null) sleeve.sizeDelta = new Vector2(art.sleeve.rect.width * ArmScale, 0f);
 
             handImage = UiKit.Box(root, Vector2.zero, Vector2.zero, Color.white);
+            handImage.preserveAspect = true;
             hand = handImage.rectTransform;
             toolImage = UiKit.Box(root, Vector2.zero, new Vector2(110, 110), Color.white);
             toolImage.preserveAspect = true;
@@ -58,7 +61,18 @@ namespace Potter
 
             gameObject.AddComponent<CanvasGroup>().alpha = ArmAlpha;
 
-            ShowFrame(OpenFrame);
+            UseSide(1);
+            ShowFrame(1);
+        }
+
+        /// <summary>0 is the left arm, 1 the right arm.</summary>
+        private void UseSide(int side)
+        {
+            column = side;
+            root.anchorMin = root.anchorMax = side == 0 ? LeftShoulder : RightShoulder;
+            root.anchoredPosition = Vector2.zero;
+            // The sleeve strip is shaded on one side, so it is turned over for the left arm.
+            sleeve.localScale = new Vector3(side == 0 ? -1f : 1f, 1f, 1f);
         }
 
         private void ShowFrame(int index)
@@ -80,11 +94,16 @@ namespace Potter
             toolImage.enabled = icon != null;
         }
 
-        /// <summary>Puts the hand on a screen position. pressed closes it.</summary>
-        public void Follow(Vector2 screenPosition, bool pressed)
+        /// <summary>Puts the hand on a screen position. clicked closes it for a moment.</summary>
+        public void Follow(Vector2 screenPosition, bool clicked)
         {
-            grip = Mathf.MoveTowards(grip, pressed ? 1f : 0f, Time.deltaTime / GripSeconds);
-            ShowFrame(Mathf.RoundToInt(Mathf.Lerp(OpenFrame, GripFrame, grip)));
+            pinchLeft = clicked ? PinchSeconds : Mathf.Max(0f, pinchLeft - Time.deltaTime);
+
+            var across = screenPosition.x / Mathf.Max(1, Screen.width);
+            if (column == 1 && across < 0.5f - SideSlack) UseSide(0);
+            else if (column == 0 && across > 0.5f + SideSlack) UseSide(1);
+
+            ShowFrame((Pinching ? 2 : 0) + column);
 
             var parent = (RectTransform)root.parent;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screenPosition, null, out var point))

@@ -13,6 +13,9 @@ namespace Potter
             var known = new HashSet<string>();
             foreach (var tool in tools) known.Add(tool.toolId);
             var seen = new HashSet<string>();
+            // The Forceps became the Scalpel. A save that carried one carries the other.
+            Rename(data.equippedTools, "forceps", ToolIds.Scalpel);
+            Rename(data.ownedTools, "forceps", ToolIds.Scalpel);
             // Old saves may carry tools that are no longer in the game.
             data.equippedTools.RemoveAll(id => !known.Contains(id) || !seen.Add(id));
 
@@ -27,6 +30,14 @@ namespace Potter
             data.equippedTools.RemoveAll(id => !data.ownedTools.Contains(id));
             if (data.equippedTools.Count > MaxLoadout)
                 data.equippedTools.RemoveRange(MaxLoadout, data.equippedTools.Count - MaxLoadout);
+        }
+
+        private static void Rename(List<string> ids, string from, string to)
+        {
+            var at = ids.IndexOf(from);
+            if (at < 0) return;
+            if (ids.Contains(to)) ids.RemoveAt(at);
+            else ids[at] = to;
         }
 
         public static bool TryBuy(CaseSaveData data, ToolSO tool)

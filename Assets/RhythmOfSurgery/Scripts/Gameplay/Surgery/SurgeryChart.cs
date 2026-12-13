@@ -14,7 +14,7 @@ namespace Potter
         /// <summary>A hit this close to the beat counts.</summary>
         public double window;
         public NoteType type;
-        /// <summary>The tool id the hand holds for this note.</summary>
+        /// <summary>The tool id the player must be holding to hit this note.</summary>
         public string tool;
         /// <summary>Viewport position: 0 to 1, from the bottom left of the screen.</summary>
         public float x, y;
@@ -40,9 +40,10 @@ namespace Potter
         private const float ScreenW = 1920f, ScreenH = 1080f;
         private const float MinApart = 180f, MinStep = 200f, MaxStep = 520f;
 
-        private static readonly string[] TapTools = { ToolIds.Forceps, ToolIds.Hemostat, ToolIds.SuctionTip };
-        private static readonly string[] SliderTools = { ToolIds.Scissors, ToolIds.BoneSaw };
-        private static readonly string[] HoldTools = { ToolIds.Forceps, ToolIds.Hemostat };
+        private static readonly string[] Tools =
+            { ToolIds.Scalpel, ToolIds.Scissors, ToolIds.Hemostat, ToolIds.SuctionTip, ToolIds.BoneSaw };
+        /// <summary>How many circles in a row ask for the same tool: easy, medium, hard.</summary>
+        private static readonly int[] PhraseNotes = { 8, 6, 4 };
 
         public IReadOnlyList<SurgeryNote> Notes { get; private set; }
         public double BeatSeconds { get; private set; }
@@ -53,7 +54,7 @@ namespace Potter
         {
             var random = new Random(seed);
             var beat = 60.0 / Math.Max(1.0, bpm);
-            var window = DifficultyRules.Window(difficulty);
+            var window = SurgeryRules.OkWindow;
             var level = DifficultyRules.Index(difficulty);
             // A very fast song is played on every other beat.
             var unit = beat < 0.4 ? beat * 2 : beat;
@@ -85,7 +86,6 @@ namespace Potter
                     duration = duration,
                     window = window,
                     type = type,
-                    tool = Pick(random, type),
                     x = place.x, y = place.y, endX = place.x, endY = place.y,
                     number = notes.Count % 4 + 1
                 };
@@ -109,13 +109,14 @@ namespace Potter
                         time = time + unit * 0.5,
                         window = window,
                         type = NoteType.Tap,
-                        tool = Pick(random, NoteType.Tap),
                         x = extra.x, y = extra.y, endX = extra.x, endY = extra.y,
                         number = notes.Count % 4 + 1
                     });
                     freeFrom = step + 1;
                 }
             }
+
+            TagTools(random, notes, PhraseNotes[level]);
 
             var organAt = notes.Count == 0 ? double.MaxValue
                 : notes[(int)(notes.Count * (0.35 + random.NextDouble() * 0.25))].time;
@@ -125,10 +126,17 @@ namespace Potter
             };
         }
 
-        private static string Pick(Random random, NoteType type)
+        /// <summary>One tool for a run of circles, then a different one. The first run is the Scalpel.</summary>
+        private static void TagTools(Random random, List<SurgeryNote> notes, int phrase)
         {
-            var tools = type == NoteType.IncisionSlider ? SliderTools : type == NoteType.ClampHold ? HoldTools : TapTools;
-            return tools[random.Next(tools.Length)];
+            var tool = 0;
+            for (var i = 0; i < notes.Count; i++)
+            {
+                if (i > 0 && i % phrase == 0) tool = (tool + 1 + random.Next(Tools.Length - 1)) % Tools.Length;
+                var note = notes[i];
+                note.tool = Tools[tool];
+                notes[i] = note;
+            }
         }
 
         private static float Distance((float x, float y) a, (float x, float y) b)

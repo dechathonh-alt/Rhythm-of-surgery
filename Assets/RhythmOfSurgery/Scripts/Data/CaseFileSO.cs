@@ -10,6 +10,9 @@ namespace Potter
         public string caseId;
         public string patientName;
         [TextArea] public string condition;
+        public int age = 30;
+        [Tooltip("The operation, shown on the patient profile.")]
+        public string procedure;
         [Tooltip("1 Easy, 2 Medium, 3 Hard. It picks the song and the hit window.")]
         [Range(1, 3)] public int difficulty = 1;
 

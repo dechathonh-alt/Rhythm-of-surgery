@@ -13,6 +13,7 @@ namespace Potter
         public static Vector2? TestPointer;
         public static int TestDownFrame = -1;
         public static bool TestHeld;
+        public static int TestTapFrame = -1;
 #endif
 
         public static bool CancelPressed =>
@@ -57,31 +58,37 @@ namespace Potter
             }
         }
 
-        /// <summary>Left click, right click, Z or X: hits the circle under the pointer.</summary>
-        public static bool HitPressed
+        /// <summary>Z, X or Space went down. With a left click these are the four hit triggers.</summary>
+        public static bool KeyTapPressed
         {
             get
             {
+#if UNITY_EDITOR
+                if (Time.frameCount == TestTapFrame) return true;
+#endif
                 var keyboard = Keyboard.current;
-                var mouse = Mouse.current;
-                return ClickPressed
-                       || (keyboard != null && (keyboard.zKey.wasPressedThisFrame || keyboard.xKey.wasPressedThisFrame))
-                       || (mouse != null && mouse.rightButton.wasPressedThisFrame);
+                return keyboard != null && (keyboard.zKey.wasPressedThisFrame || keyboard.xKey.wasPressedThisFrame
+                                            || keyboard.spaceKey.wasPressedThisFrame);
             }
         }
 
-        /// <summary>True while a hit button is down, for sliders and holds.</summary>
-        public static bool HitHeld
+        /// <summary>True while a slider or hold is kept: a tap key or a mouse button is down.</summary>
+        public static bool GrabHeld
         {
             get
             {
                 var keyboard = Keyboard.current;
                 var mouse = Mouse.current;
                 return ClickHeld
-                       || (keyboard != null && (keyboard.zKey.isPressed || keyboard.xKey.isPressed))
+                       || (keyboard != null && (keyboard.zKey.isPressed || keyboard.xKey.isPressed
+                                                || keyboard.spaceKey.isPressed))
                        || (mouse != null && mouse.rightButton.isPressed);
             }
         }
+
+        /// <summary>F: uses the power of the held tool.</summary>
+        public static bool PowerPressed =>
+            Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame;
 
         /// <summary>Mouse position in screen pixels.</summary>
         public static Vector2 PointerPosition

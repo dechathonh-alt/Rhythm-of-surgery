@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -13,6 +14,7 @@ namespace Potter
         private IReadOnlyList<ToolSO> tools;
         private readonly List<Image> slotIcons = new List<Image>();
         private readonly List<Text> slotNames = new List<Text>();
+        private readonly List<Text> slotKeys = new List<Text>();
         private readonly List<Text> states = new List<Text>();
         private readonly List<Image> cards = new List<Image>();
         private Text coins, message;
@@ -31,7 +33,7 @@ namespace Potter
             coins = UiKit.Title(panel, "", 36, new Vector2(620, 440), new Vector2(380, 60));
             coins.color = UiKit.Gold;
 
-            UiKit.Label(panel, "CARRIED TOOLS  (keys 1-5 in surgery)", 26, new Vector2(0, 232), new Vector2(900, 36))
+            UiKit.Label(panel, "CARRIED POWERS  (hold that tool in surgery, then press F)", 26, new Vector2(0, 232), new Vector2(900, 36))
                 .color = UiKit.Ink;
             for (var i = 0; i < Inventory.MaxLoadout; i++)
             {
@@ -39,7 +41,8 @@ namespace Potter
                 slotIcons.Add(UiKit.Box(slot, new Vector2(10, 14), new Vector2(92, 92), Color.white));
                 slotNames.Add(UiKit.Label(slot, "", 22, new Vector2(0, -46), new Vector2(214, 30)));
                 slotNames[i].color = UiKit.Ink;
-                UiKit.Label(slot, (i + 1).ToString(), 34, new Vector2(-84, 40), new Vector2(40, 44)).color = UiKit.Grape;
+                slotKeys.Add(UiKit.Label(slot, "", 28, new Vector2(-80, 40), new Vector2(60, 40)));
+                slotKeys[i].color = UiKit.Grape;
             }
 
             for (var i = 0; i < tools.Count && i < Inventory.MaxLoadout; i++) ToolCard(panel, i);
@@ -69,12 +72,12 @@ namespace Potter
             var title = !after ? "PREPARE TOOLS" : result.lost ? "PATIENT LOST" : "OPERATION COMPLETE";
             var line = !after
                 ? $"{file.patientName}  -  {file.condition}  -  {DifficultyRules.Name(file.difficulty)}"
-                : $"Accuracy {result.accuracy}%      Perfect {result.perfects}   Good {result.goods}   Miss {result.misses}" +
-                  $"      Best combo {result.maxCombo}x      Earned {result.coins} coins";
+                : $"Score {result.score}      Accuracy {result.accuracy}%      Best combo {result.maxCombo}x      Earned {result.coins} coins\n" +
+                  $"Perfect {result.perfects}    Good {result.goods}    OK {result.oks}    Wrong tool {result.wrongTools}    Miss {result.misses}";
 
             var head = UiKit.Title(panel, title, 64, new Vector2(0, 420), new Vector2(1100, 80));
             if (after && result.lost) head.color = UiKit.Red;
-            UiKit.Label(panel, line, 30, new Vector2(0, 330), new Vector2(1600, 44)).color = UiKit.Ink;
+            UiKit.Label(panel, line, after ? 28 : 30, new Vector2(0, after ? 322 : 330), new Vector2(1600, after ? 80 : 44)).color = UiKit.Ink;
         }
 
         private void ToolCard(Transform panel, int index)
@@ -138,6 +141,9 @@ namespace Potter
                 slotIcons[i].sprite = tool != null ? tool.icon : null;
                 slotIcons[i].enabled = tool != null && tool.icon != null;
                 slotIcons[i].preserveAspect = true;
+                // The key that picks this tool in surgery.
+                var key = tool != null ? Array.IndexOf(ToolKeys.Ids, tool.toolId) : -1;
+                slotKeys[i].text = key >= 0 ? $"[{ToolKeys.Label(key)}]" : "";
             }
 
             for (var i = 0; i < states.Count; i++)

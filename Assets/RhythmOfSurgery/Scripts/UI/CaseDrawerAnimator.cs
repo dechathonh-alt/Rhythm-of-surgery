@@ -3,14 +3,15 @@ using UnityEngine.UI;
 
 namespace Potter
 {
-    /// <summary>The open drawer. Point at a folder to lift it; click to take it out.</summary>
+    /// <summary>
+    /// The open drawer. Point at a folder to lift it; click to take it out. The closed drawer is
+    /// one picture. A lifted folder, and the folders pushed down in front of it, are laid over it.
+    /// </summary>
     public sealed class CaseDrawerAnimator : ScreenBase
     {
         public const float LiftPixels = 42f;
         public const float LiftSeconds = 0.18f;
         public const float OutlinePixels = 3f;
-        /// <summary>Below this source row the drawer front covers the folders.</summary>
-        private const float FrontTop = 702f;
 
         private static readonly Color32[] FolderColors =
         {
@@ -18,18 +19,18 @@ namespace Potter
             new Color32(186, 116, 240, 255), new Color32(246, 98, 170, 255)
         };
 
-        // The outline of each folder on the drawer picture, in source pixels, back to front.
-        private static readonly Vector2[][] Shapes =
+        private sealed class Folder
         {
-            Shape(441,372, 462,350, 582,349, 596,323, 686,323, 700,349, 1215,349, 1233,372, 1233,480, 441,480),
-            Shape(441,450, 462,428, 516,418, 525,414, 775,413, 788,384, 882,383, 896,413, 1227,428, 1236,560, 441,560),
-            Shape(430,530, 445,508, 880,505, 893,470, 992,469, 1006,505, 1236,515, 1244,650, 430,650),
-            Shape(424,620, 440,596, 598,596, 603,570, 638,575, 640,595, 972,594, 987,557, 1095,556, 1108,593, 1248,604, 1250,702, 424,702)
-        };
+            public RectTransform state, slot, beforeSlot;
+            public CanvasGroup group;
+            public Image picture, before;
+            public Vector2 home, beforeHome;
+            /// <summary>How far up the folders in front start, so they slide down out of the way.</summary>
+            public float drop;
+            public float lift;
+        }
 
-        private readonly Image[] folders = new Image[4];
-        private readonly Vector2[] rest = new Vector2[4];
-        private readonly float[] lift = new float[4];
+        private readonly Folder[] folders = new Folder[4];
         private RectTransform stage, card;
         private Image strip;
         private Text song, patient, details;
@@ -37,20 +38,15 @@ namespace Potter
         private int hovered = -1;
 
         public int Hovered => hovered;
-        /// <summary>How far a folder is up, in canvas pixels.</summary>
-        public float LiftOf(int i) => folders[i].rectTransform.anchoredPosition.y - rest[i].y;
+        /// <summary>How far a folder has come up, in canvas pixels.</summary>
+        public float LiftOf(int i) => LiftPixels * UiMotion.EaseOut(folders[i].lift);
+        public Image FolderPicture(int i) => folders[i].picture;
         private int Count => Mathf.Min(folders.Length, Flow.Cases.Count);
 
         protected override void Build()
         {
             stage = ArtUi.Stage(transform);
             ArtUi.Full(stage, Art.drawerBackground);
-            for (var i = 0; i < folders.Length; i++)
-            {
-                folders[i] = ArtUi.Piece(stage, Art.folders[i]);
-                rest[i] = folders[i].rectTransform.anchoredPosition;
-            }
-            ArtUi.Piece(stage, Art.drawerFront);
 
             var shader = Resources.Load<Shader>("UIOutline");
             if (shader != null)
@@ -60,11 +56,37 @@ namespace Potter
                 outline.SetFloat("_Width", OutlinePixels / ArtUi.Scale);
             }
 
+            var layers = UiKit.Node(stage, Vector2.zero, new Vector2(1920, 1080), "Folders");
+            for (var i = 0; i < folders.Length; i++) folders[i] = MakeFolder(layers, i);
+            ArtUi.Fitted(stage, Art.drawerFront, out _);
+
             BuildCard();
             UiKit.Button(transform, "Back  (Esc)", new Vector2(-790, 480), new Vector2(260, 70), UiKit.Cream, Cancel);
             var coins = UiKit.Title(transform, $"Coins {SaveStore.Read().coins}", 34, new Vector2(780, 480), new Vector2(300, 60));
             coins.color = UiKit.Gold;
             UiKit.Title(transform, "Pick a case file  (or press 1-4)", 34, new Vector2(0, -495), new Vector2(900, 50));
+        }
+
+        private Folder MakeFolder(Transform parent, int i)
+        {
+            var folder = new Folder { state = UiKit.Node(parent, Vector2.zero, new Vector2(1920, 1080), "Folder" + i) };
+            folder.group = folder.state.gameObject.AddComponent<CanvasGroup>();
+            folder.group.blocksRaycasts = false;
+
+            folder.picture = ArtUi.Fitted(folder.state, Art.folders[i], out folder.slot);
+            folder.home = folder.slot.anchoredPosition;
+
+            if (i < DrawerShapes.Front.Length)
+            {
+                folder.before = ArtUi.Fitted(folder.state, Art.folderFronts[i], out folder.beforeSlot);
+                folder.beforeHome = folder.beforeSlot.anchoredPosition;
+                var closedTop = float.MaxValue;
+                foreach (var point in DrawerShapes.Rest[i + 1]) closedTop = Mathf.Min(closedTop, point.y);
+                folder.drop = (DrawerShapes.FrontTops[i][0] - closedTop) * ArtUi.Scale;
+            }
+
+            folder.state.gameObject.SetActive(false);
+            return folder;
         }
 
         private void BuildCard()
@@ -90,31 +112,55 @@ namespace Potter
             if (now != hovered)
             {
                 hovered = now;
-                if (hovered >= 0) Show(hovered);
+                if (hovered >= 0)
+                {
+                    Show(hovered);
+                    folders[hovered].state.SetAsLastSibling();
+                }
             }
 
-            for (var i = 0; i < folders.Length; i++)
-            {
-                lift[i] = Mathf.MoveTowards(lift[i], i == hovered ? 1f : 0f, Time.deltaTime / LiftSeconds);
-                folders[i].rectTransform.anchoredPosition = rest[i] + Vector2.up * (LiftPixels * UiMotion.EaseOut(lift[i]));
-                folders[i].material = i == hovered ? outline : null;
-            }
+            for (var i = 0; i < folders.Length; i++) Move(folders[i], i == hovered);
             card.gameObject.SetActive(hovered >= 0);
 
             if (hovered >= 0 && UnifiedInputAdapter.ClickPressed) Select(hovered);
         }
 
-        /// <summary>The front-most folder under a source point, or -1.</summary>
+        /// <summary>Slides one folder towards up or down. Only positions and fading change.</summary>
+        private void Move(Folder folder, bool up)
+        {
+            folder.lift = Mathf.MoveTowards(folder.lift, up ? 1f : 0f, Time.deltaTime / LiftSeconds);
+            var shown = up || folder.lift > 0f;
+            folder.state.gameObject.SetActive(shown);
+            if (!shown) return;
+
+            var eased = UiMotion.EaseOut(folder.lift);
+            folder.group.alpha = Mathf.Clamp01(folder.lift * 3f);
+            folder.slot.anchoredPosition = folder.home + Vector2.down * (LiftPixels * (1f - eased));
+            if (folder.beforeSlot != null)
+                folder.beforeSlot.anchoredPosition = folder.beforeHome + Vector2.up * (folder.drop * (1f - eased));
+            folder.picture.material = up ? outline : null;
+        }
+
+        /// <summary>The folder under a source point, or -1.</summary>
         private int FolderAt(Vector2 point)
         {
-            if (point.y >= FrontTop) return -1;
-            var raised = new Vector2(0, LiftPixels / ArtUi.Scale);
-            for (var i = Count - 1; i >= 0; i--)
+            if (point.y >= DrawerShapes.FrontTop) return -1;
+
+            // While one is up, go by where things are drawn now, so it does not flicker.
+            if (hovered >= 0)
             {
-                if (ArtUi.Inside(Shapes[i], point)) return i;
-                // The lifted folder also counts where it is now, so it does not flicker.
-                if (i == hovered && ArtUi.Inside(Shapes[i], point + raised)) return i;
+                if (hovered < DrawerShapes.Front.Length && ArtUi.Inside(DrawerShapes.Front[hovered], point))
+                {
+                    var tops = DrawerShapes.FrontTops[hovered];
+                    for (var k = tops.Length - 1; k >= 0; k--)
+                        if (point.y >= tops[k] && hovered + 1 + k < Count) return hovered + 1 + k;
+                    return hovered;
+                }
+                if (ArtUi.Inside(DrawerShapes.Raised[hovered], point)) return hovered;
             }
+
+            for (var i = Count - 1; i >= 0; i--)
+                if (ArtUi.Inside(DrawerShapes.Rest[i], point)) return i;
             return -1;
         }
 
@@ -145,13 +191,6 @@ namespace Potter
         public override void Cancel() => Flow.Go(GameState.TitleHeart);
 
         public override void Number(int key) => Select(key - 1);
-
-        private static Vector2[] Shape(params int[] values)
-        {
-            var points = new Vector2[values.Length / 2];
-            for (var i = 0; i < points.Length; i++) points[i] = new Vector2(values[i * 2], values[i * 2 + 1]);
-            return points;
-        }
 
         private void OnDestroy()
         {

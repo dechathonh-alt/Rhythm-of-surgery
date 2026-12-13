@@ -9,7 +9,8 @@ namespace Potter
     {
         private const int SampleRate = 44100;
 
-        private static AudioClip perfect, good, miss, incision, clamp, zip, buy;
+        private static AudioClip perfect, good, miss, incision, clamp, zip, buy, hurt;
+        private static AudioClip wrongTool;
 
         public static AudioClip Perfect => perfect != null ? perfect : perfect = Make("CuePerfect", 0.14, s =>
         {
@@ -70,6 +71,24 @@ namespace Potter
         {
             Tone(s, 0.0, 0.1, 990, 990, 0.4f);
             Tone(s, 0.09, 0.15, 1480, 1480, 0.4f);
+        });
+
+        /// <summary>A short "ow": the voice drops in pitch.</summary>
+        public static AudioClip Hurt => hurt != null ? hurt : hurt = Make("CueHurt", 0.28, s =>
+        {
+            Tone(s, 0.0, 0.28, 520, 210, 0.45f);
+            Tone(s, 0.0, 0.24, 1040, 430, 0.2f);
+            Tone(s, 0.0, 0.2, 1560, 660, 0.1f);
+            Hiss(s, 0.0, 0.05, 0.2f, 7);
+        });
+
+        /// <summary>Two flat buzzes: that was not the tool.</summary>
+        public static AudioClip WrongTool => wrongTool != null ? wrongTool : wrongTool = Make("CueWrongTool", 0.22, s =>
+        {
+            Tone(s, 0.0, 0.09, 185, 175, 0.45f);
+            Tone(s, 0.0, 0.09, 555, 525, 0.15f);
+            Tone(s, 0.11, 0.11, 147, 130, 0.45f);
+            Tone(s, 0.11, 0.11, 441, 390, 0.15f);
         });
 
         private static AudioClip Make(string name, double seconds, Action<float[]> fill)

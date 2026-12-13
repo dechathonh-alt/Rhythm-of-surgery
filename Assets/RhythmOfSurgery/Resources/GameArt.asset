@@ -37,36 +37,89 @@ MonoBehaviour:
       y: 267
       width: 99
       height: 51
+  powerIcon:
+    sprite: {fileID: 21300000, guid: 1cc5fecd9dca4bd4182ca38a520b669f, type: 3}
+    area:
+      serializedVersion: 2
+      x: 812
+      y: 708
+      width: 46
+      height: 51
+  gearIcon:
+    sprite: {fileID: 21300000, guid: 8becc5c049d84754fbc936d10b6a81a6, type: 3}
+    area:
+      serializedVersion: 2
+      x: 1299
+      y: 123
+      width: 105
+      height: 101
+  speakerIcon:
+    sprite: {fileID: 21300000, guid: 4dd6b45917303d0449d7597b64449d23, type: 3}
+    area:
+      serializedVersion: 2
+      x: 1309
+      y: 228
+      width: 100
+      height: 82
   drawerBackground: {fileID: 21300000, guid: f67d818eb3821bd4e8c90b5f99f4103c, type: 3}
   folders:
   - sprite: {fileID: 21300000, guid: d73e5fafbf11fb349b379f85b1cfcfbc, type: 3}
     area:
       serializedVersion: 2
-      x: 425
-      y: 307
-      width: 823
-      height: 189
+      x: 416
+      y: 279
+      width: 839
+      height: 337
   - sprite: {fileID: 21300000, guid: 623cd170abfd0764db92b7331562d553, type: 3}
     area:
       serializedVersion: 2
-      x: 425
-      y: 368
-      width: 825
-      height: 208
+      x: 415
+      y: 346
+      width: 842
+      height: 320
   - sprite: {fileID: 21300000, guid: 7ad30cf7f71c168458cef315a93afc17, type: 3}
     area:
       serializedVersion: 2
-      x: 414
-      y: 455
-      width: 845
-      height: 211
+      x: 406
+      y: 405
+      width: 858
+      height: 301
   - sprite: {fileID: 21300000, guid: bf0affefddce6ed48b4c063c03d80044, type: 3}
     area:
       serializedVersion: 2
-      x: 408
-      y: 542
-      width: 858
-      height: 229
+      x: 405
+      y: 500
+      width: 866
+      height: 241
+  folderFronts:
+  - sprite: {fileID: 21300000, guid: 6c3d0d09571ef78428ebcef679e55f2f, type: 3}
+    area:
+      serializedVersion: 2
+      x: 404
+      y: 497
+      width: 862
+      height: 237
+  - sprite: {fileID: 21300000, guid: 342905046f598134084e1c7afc2bfc14, type: 3}
+    area:
+      serializedVersion: 2
+      x: 404
+      y: 568
+      width: 863
+      height: 166
+  - sprite: {fileID: 21300000, guid: 04f64d234021277409fab32c954df1fb, type: 3}
+    area:
+      serializedVersion: 2
+      x: 404
+      y: 595
+      width: 862
+      height: 139
+  - sprite: {fileID: 0}
+    area:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 0
+      height: 0
   drawerFront:
     sprite: {fileID: 21300000, guid: 5db9f81751d340741a14ce3247e7d3f4, type: 3}
     area:
@@ -76,6 +129,7 @@ MonoBehaviour:
       width: 948
       height: 183
   tileBackground: {fileID: 21300000, guid: 878222513b3e06d49ae9845ad6cfe70f, type: 3}
+  paperClip: {fileID: 21300000, guid: 8e5f6f3b094e5a54fbe87e29f532e89b, type: 3}
   hands:
   - {fileID: 21300000, guid: 93c891c66f0d6ca4696ea9caf7ff4d79, type: 3}
   - {fileID: 21300000, guid: 36fd9a95e0bd7c647aff292ca834837b, type: 3}
@@ -112,65 +166,75 @@ MonoBehaviour:
       y: 596
       width: 148
       height: 148
-  armFrames:
-  - sprite: {fileID: 21300000, guid: 66cde7f93820e0644944f87b2fd633b2, type: 3}
-    tip: {x: -70.76002, y: 234}
-  - sprite: {fileID: 21300000, guid: e5182a119a55a2c48ae01fa3b75fd0e6, type: 3}
-    tip: {x: -73.254456, y: 232}
-  - sprite: {fileID: 21300000, guid: 7f6d7a6c3e32b9f4abab41e87915fb68, type: 3}
-    tip: {x: -71.4548, y: 231}
-  - sprite: {fileID: 21300000, guid: 79670638e48047b42b2420b7fc3efb5e, type: 3}
-    tip: {x: -70.45795, y: 232}
-  - sprite: {fileID: 21300000, guid: 063c05b6a03812848b0c154ab47f00c1, type: 3}
-    tip: {x: -70.41974, y: 230}
-  - sprite: {fileID: 21300000, guid: da59aacef268a3e4eb045c1a5613e809, type: 3}
-    tip: {x: -67.75708, y: 233}
-  - sprite: {fileID: 21300000, guid: 1ea78007a2e28f948913fb16d90442e4, type: 3}
-    tip: {x: -67.10889, y: 231}
-  - sprite: {fileID: 21300000, guid: 45422c31f16c33e4ba1eb3be6543d3e6, type: 3}
-    tip: {x: -44.14612, y: 240}
-  - sprite: {fileID: 21300000, guid: 481cdfaff70433d428da1a7b405643b5, type: 3}
-    tip: {x: -25.307861, y: 244}
-  - sprite: {fileID: 21300000, guid: 15734d9f4aeb2b048a029c56cf522d8c, type: 3}
-    tip: {x: -13.356689, y: 247}
-  - sprite: {fileID: 21300000, guid: e22d02bb4a0295c42b23c663b4a47eba, type: 3}
-    tip: {x: -66.332886, y: 239}
-  - sprite: {fileID: 21300000, guid: be537d2de9402cd4db4c001185f29a14, type: 3}
-    tip: {x: -67.87756, y: 239}
-  - sprite: {fileID: 21300000, guid: 9665952db1c41f741bc14f99502e5ee0, type: 3}
-    tip: {x: -66.987366, y: 240}
-  - sprite: {fileID: 21300000, guid: dfc2800034870cb49a339489147068c5, type: 3}
-    tip: {x: -65.64752, y: 240}
-  - sprite: {fileID: 21300000, guid: 9bca442ff3d2e1142af3e00534a40c88, type: 3}
-    tip: {x: -68.10339, y: 243}
-  - sprite: {fileID: 21300000, guid: 9ba5cb446eb4d9445b386a75867f24cd, type: 3}
-    tip: {x: -65.571045, y: 244}
-  - sprite: {fileID: 21300000, guid: e484f2a00ec6ab24c82bd9c762e8cbaf, type: 3}
-    tip: {x: -64.89844, y: 245}
-  - sprite: {fileID: 21300000, guid: 7fbede3e6ef795b4488bba74180bb221, type: 3}
-    tip: {x: -63.80139, y: 247}
-  - sprite: {fileID: 21300000, guid: 97aa455701c34e84bbe1cf2d45913153, type: 3}
-    tip: {x: -59.395874, y: 247}
-  - sprite: {fileID: 21300000, guid: 930b735ac4aac8d45903d499551b4e52, type: 3}
-    tip: {x: -47.973022, y: 249}
-  - sprite: {fileID: 21300000, guid: c10ace1325d431a42b2ff444c56c5463, type: 3}
-    tip: {x: -61.23826, y: 240}
-  - sprite: {fileID: 21300000, guid: 5eea431dc2b6f67429cde34a274f7b39, type: 3}
-    tip: {x: -67.2097, y: 241}
-  - sprite: {fileID: 21300000, guid: a4c1d1aa9960c4c46a6abf444969e703, type: 3}
-    tip: {x: -70.20419, y: 242}
-  - sprite: {fileID: 21300000, guid: 824a7cf1030271440ac805f00b064b71, type: 3}
-    tip: {x: -70.914185, y: 244}
-  - sprite: {fileID: 21300000, guid: fd3a103a55f6d4c48b2bfb73f102e17b, type: 3}
-    tip: {x: -70.95221, y: 245}
-  - sprite: {fileID: 21300000, guid: 7df17e1e659427b43bf0cae57598ac8c, type: 3}
-    tip: {x: -70.34601, y: 245}
-  - sprite: {fileID: 21300000, guid: 3a1ec7a38db5e47449e2fc4ebb2532db, type: 3}
-    tip: {x: -64.77777, y: 245}
-  - sprite: {fileID: 21300000, guid: 14b37f988720c004386e385e930f3d27, type: 3}
-    tip: {x: -64.91589, y: 249}
-  - sprite: {fileID: 21300000, guid: 223884ca1164e0844a71c24b7f811700, type: 3}
-    tip: {x: -58.226196, y: 257}
-  - sprite: {fileID: 21300000, guid: 84108df738eaf8a42a328bb1e6280e84, type: 3}
-    tip: {x: -38.85205, y: 259}
+  surgeryHands:
+  - sprite: {fileID: 21300000, guid: fc4d9b35f6879a342837167fce941ab5, type: 3}
+    tip: {x: 87.880394, y: 271}
+  - sprite: {fileID: 21300000, guid: 0db06d9ed7f83c04a954df355a96dc2d, type: 3}
+    tip: {x: -87.880394, y: 271}
+  - sprite: {fileID: 21300000, guid: 15fe8fe2e00f88a4d8668b340253a709, type: 3}
+    tip: {x: 80.0307, y: 240}
+  - sprite: {fileID: 21300000, guid: 865a4bfb264371d43ba0f6b0f6fb1d63, type: 3}
+    tip: {x: -80.0307, y: 240}
   sleeve: {fileID: 21300000, guid: ac1626186cc227d4f8f3d7e4d1e95b6c, type: 3}
+  comic:
+  - page: {fileID: 21300000, guid: 445a68e69c6a041408fe7f805d14e6ec, type: 3}
+    bubbles:
+    - sprite: {fileID: 21300000, guid: 80e6438117fc6fb43a91631fe3348f5d, type: 3}
+      area:
+        serializedVersion: 2
+        x: 906
+        y: 496
+        width: 691
+        height: 371
+  - page: {fileID: 21300000, guid: acbea7c0bf20f3f4e9469ddd759a6609, type: 3}
+    bubbles:
+    - sprite: {fileID: 21300000, guid: 6f5b4a3430a6edc449f25a4a6ca0f533, type: 3}
+      area:
+        serializedVersion: 2
+        x: 50
+        y: 11
+        width: 426
+        height: 345
+    - sprite: {fileID: 21300000, guid: b56c4b1b5cbe5124f84ccada5b05c0f6, type: 3}
+      area:
+        serializedVersion: 2
+        x: 1314
+        y: 24
+        width: 348
+        height: 364
+    - sprite: {fileID: 21300000, guid: 4d3658549714afc4eaeb4e77ac3d9eb5, type: 3}
+      area:
+        serializedVersion: 2
+        x: 28
+        y: 530
+        width: 379
+        height: 322
+    - sprite: {fileID: 21300000, guid: 432213c95d5169443bc49ae5db39fd6c, type: 3}
+      area:
+        serializedVersion: 2
+        x: 1110
+        y: 498
+        width: 552
+        height: 332
+  - page: {fileID: 21300000, guid: 7da0c3152cd0487459c4ded90107b368, type: 3}
+    bubbles:
+    - sprite: {fileID: 21300000, guid: a99f7581981b8a54bb68ade7803384b0, type: 3}
+      area:
+        serializedVersion: 2
+        x: 848
+        y: 628
+        width: 698
+        height: 285
+  patients:
+  - caseId: Case_Appendix
+    calm: {fileID: 21300000, guid: 1c807911cad94fd45898582fd26e2498, type: 3}
+    pain: {fileID: 21300000, guid: 3cf0396a9ac5da04d8b18bea43474576, type: 3}
+  - caseId: Case_Cardiac
+    calm: {fileID: 21300000, guid: 1fbd9c53f5b59b748a6242c5c3c759e2, type: 3}
+    pain: {fileID: 21300000, guid: 5e4b02869c1b64244b1e49c4faa51399, type: 3}
+  - caseId: CASE-001
+    calm: {fileID: 21300000, guid: 6a3058848ce65a94895a5a457dcb3f74, type: 3}
+    pain: {fileID: 21300000, guid: 1ca49d36afb449f4d9919bd478015968, type: 3}
+  - caseId: Case_Spleen
+    calm: {fileID: 21300000, guid: 739d08ddc86cc6946884036e4477dc59, type: 3}
+    pain: {fileID: 21300000, guid: 281d50eb4ba082246817aa6516df4af4, type: 3}
